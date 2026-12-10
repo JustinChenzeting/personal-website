@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Curriculum vitae · Justin Zeting Chen</title>
+  <style>
+    @font-face { font-family: EB; src: url("type/garamond-roman.woff2"); font-weight: 400 700; }
+    @font-face { font-family: Noto; src: url("type/noto-normal.ttf"); }
+    :root { background: #0d0b09 url("../../linen.png") repeat fixed; color: #efe7d6; font: 19px/1.5 EB, Noto, serif; }
+    body { max-width: 41rem; margin: 0 auto; padding: 2rem clamp(1.2rem, 5vw, 4rem) 5rem; }
+    a { color: #c9a45c; text-underline-offset: .18em; }
+    a:focus-visible { outline: 2px solid #c9a45c; outline-offset: 3px; }
+    header { padding-bottom: 1.25rem; border-bottom: 1px solid rgb(138 115 70 / 50%); }
+    header, h2 { font-variant-caps: small-caps; letter-spacing: .05em; }
+    h1, h2 { font-weight: 400; line-height: 1.15; margin: 1.1em 0 .35em; }
+    h1 { font-size: 2.3rem; } h2 { font-size: 1.4rem; }
+    p, ul { margin-block: .6em; } ul { padding-left: 1.25em; }
+    time, .check { color: #a89f8e; } time { display: block; font-size: .85em; }
+    .check { font-size: .8em; } em, i { font-style: normal; }
+    @media print { :root { background: white; color: black; } header, .check { display: none; } }
+  </style>
+</head>
+<body>
+  <header><a href="./">Justin Zeting Chen</a></header>
+  <!-- build:cv -->
+  <main><h1>Curriculum vitae</h1></main>
+  <script>
+    // When v9 alone is served, reuse the project's existing CV through its local alias.
+    Promise.all([fetch('../../../v8-materials/cv.html').then(r => r.text()),
+      fetch('../../../shared/content.json').then(r => r.json())]).then(([html, record]) => {
+      const source = new DOMParser().parseFromString(html, 'text/html').querySelector('main');
+      source.querySelector('nav')?.remove();
+      const contact = source.querySelector('a[href="./#contact"]');
+      if (contact) contact.href = 'mailto:' + record.person.email;
+      document.querySelector('main').replaceChildren(...source.childNodes);
+    }).catch(() => location.replace('../../../v8-materials/cv.html'));
+  </script>
+  <!-- /build:cv -->
+</body>
+</html>

@@ -1,0 +1,44 @@
+{
+  "person": {
+    "name": "Justin Zeting Chen",
+    "nameZh": "陳澤霆",
+    "email": "zc565@cornell.edu"
+  },
+  "pursuits": [
+    {
+      "slug": "nonlinear-photonics",
+      "title": "Nonlinear photonics",
+      "line": "Shaping light pulses in multimode fibres with LLM-guided Bayesian optimisation.",
+      "where": "Rivera Lab, Cornell University",
+      "when": "2026 –"
+    },
+    {
+      "slug": "micro-leds",
+      "title": "Micro-LEDs",
+      "line": "Designing InGaN/GaN micro-LED structures with Monte Carlo electron-beam simulation.",
+      "where": "LUMINOUS! NTU",
+      "when": "2026"
+    },
+    {
+      "slug": "graphene-quantum-wells",
+      "title": "Graphene & quantum wells",
+      "line": "How carbon vacancies change graphene’s band gap (published, 2024); Al/AlGaN quantum wells.",
+      "where": "Independent research with Colm Durkan",
+      "when": "2022 – 2024"
+    },
+    {
+      "slug": "digital-asian-studies",
+      "title": "Digital Asian studies",
+      "line": "An AI-built database of transcribed records from Shenzhen’s market in 1949.",
+      "where": "National University of Singapore, with Prof. Zhou",
+      "when": "2026 –"
+    }
+  ],
+  "publications": [
+    {
+      "doi": "https://doi.org/10.61173/hvjgfa19",
+      "cite": "Chen, Z. (2024). Investigation into carbon vacancies’ effects on the band gap of single-layer graphene.",
+      "venue": "Science and Technology of Engineering, Chemistry and Environmental Protection, 2(6)"
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "count": 312,
+  "sizes": [
+    800,
+    1080,
+    1600
+  ],
+  "pattern": "{size}/{n:04d}.webp?v=20261205",
+  "states": [
+    {
+      "id": "hero",
+      "label": "",
+      "hold": [
+        1,
+        12
+      ]
+    },
+    {
+      "id": "envelope",
+      "label": "✉",
+      "hold": [
+        49,
+        60
+      ]
+    },
+    {
+      "id": "I",
+      "label": "I",
+      "hold": [
+        157,
+        168
+      ]
+    },
+    {
+      "id": "II",
+      "label": "II",
+      "hold": [
+        205,
+        216
+      ]
+    },
+    {
+      "id": "III",
+      "label": "III",
+      "hold": [
+        253,
+        264
+      ]
+    },
+    {
+      "id": "IV",
+      "label": "IV",
+      "hold": [
+        301,
+        312
+      ]
+    }
+  ],
+  "buttonFrame": 80,
+  "film": {
+    "fps": 24,
+    "frames": 192,
+    "holdFrame": 38,
+    "desktop": "film/stills/film-desktop",
+    "phone": "film/stills/film-phone",
+    "linenDesktop": "film/stills/linen-desktop.webp",
+    "linenPhone": "film/stills/linen-phone.webp"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "home": {"title": "Justin Zeting Chen · Physics, Mathematics & Asian Studies at Cornell", "description": "Justin Zeting Chen (陳澤霆) studies physics, mathematics and Asian studies at Cornell. His work ranges from OCR for digital humanities to nonlinear photonics in the Rivera Lab, micro-LEDs and graphene."},
+  "cv": {"title": "Curriculum vitae · Justin Zeting Chen", "description": "Education, research, publications and awards of Justin Zeting Chen (陳澤霆), a Cornell undergraduate researcher in nonlinear photonics and digital humanities."},
+  "person": {
+    "@type": "Person",
+    "name": "Justin Zeting Chen",
+    "alternateName": ["Justin Chen", "Zeting Justin Chen", "陳澤霆"],
+    "email": "mailto:zc565@cornell.edu",
+    "affiliation": {"@type":"CollegeOrUniversity","name":"Cornell University"},
+    "alumniOf": {"@type":"EducationalOrganization","name":"United World College of South East Asia"},
+    "knowsAbout": ["nonlinear optics", "photonics", "micro-LEDs", "graphene", "optical character recognition (OCR)", "digital humanities", "Asian studies"],
+    "sameAs": ["https://github.com/JustinChenzeting", "https://www.linkedin.com/in/justin-chen-9801a3345/"]
+  }
+}

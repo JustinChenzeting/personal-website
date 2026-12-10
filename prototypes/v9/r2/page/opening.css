@@ -1,0 +1,41 @@
+#opening { display: none; }
+.in-opening, .in-opening body { overflow: hidden; overscroll-behavior: none; }
+.in-opening :is(.stage-content,.site-bar,.reader,.write) { visibility: hidden; }
+.in-opening #opening {
+  position: fixed; inset: 0; z-index: 5; display: grid; place-items: center;
+  overflow: hidden; touch-action: none; background: var(--surround);
+}
+.opening-gate { position: absolute; width: var(--gate-width); aspect-ratio: var(--gate-aspect); }
+.opening-gate > *, .opening-gate img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.opening-gate :is(.opening-held,.opening-film) { visibility: hidden; }
+[data-returning] [data-beat="poster"] .opening-held,
+[data-beat="hold"] .opening-held,
+#opening[data-beat="playing"] .opening-film { visibility: visible; }
+#opening[data-beat="skip"] { background: transparent; }
+#opening[data-beat="skip"] .opening-gate { visibility: hidden; }
+.in-opening:has(#opening[data-beat="skip"]) .stage-content { visibility: visible; }
+.opening-rule {
+  position: fixed; inset: auto 0 0; z-index: 8; width: 100%; height: 1px;
+  padding: 0; margin: 0; transform: none; appearance: none; border: 0;
+  background: transparent; color: #8A7346; opacity: 0; pointer-events: none;
+  transition: opacity 400ms ease-out;
+}
+.opening-rule.visible { opacity: .6; transition: none; }
+.opening-rule::-webkit-progress-bar { background: transparent; }
+.opening-rule::-webkit-progress-value { background: #8A7346; }
+.opening-rule::-moz-progress-bar { background: #8A7346; }
+.skip-intro, .opening-play {
+  position: absolute; display: grid; place-items: center; min-height: 44px;
+  color: var(--gold); font: 13px/1.4 ui-monospace,Menlo,monospace;
+  text-decoration: none; background: none; border: 0;
+}
+.skip-intro { right: max(5vw,env(safe-area-inset-right)); bottom: max(4dvh,env(safe-area-inset-bottom)); }
+.opening-play { bottom: 14%; cursor: pointer; }
+#opening :focus-visible { outline: 1px solid var(--gold); outline-offset: 4px; }
+.skip-intro:hover { text-decoration: underline; text-underline-offset: .25em; }
+@media (prefers-reduced-motion: reduce) {
+  .in-opening #opening { background: transparent; }
+  #opening > * { display: none; }
+  .opening-finished .stage-content, .opening-finished .site-bar { animation: reveal-paper 300ms ease-out both; }
+  @keyframes reveal-paper { from { opacity: 0; } to { opacity: 1; } }
+}

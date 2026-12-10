@@ -1,0 +1,103 @@
+{
+  "count": 312,
+  "sizes": [
+    800,
+    1080,
+    1600
+  ],
+  "pattern": "../media/iv-sutra-20261205-1641/frames/{size}/{n:04d}.webp",
+  "states": [
+    {
+      "id": "hero",
+      "label": "",
+      "hold": [
+        1,
+        12
+      ]
+    },
+    {
+      "id": "envelope",
+      "label": "✉",
+      "hold": [
+        49,
+        60
+      ]
+    },
+    {
+      "id": "I",
+      "label": "I",
+      "hold": [
+        157,
+        168
+      ]
+    },
+    {
+      "id": "II",
+      "label": "II",
+      "hold": [
+        205,
+        216
+      ]
+    },
+    {
+      "id": "III",
+      "label": "III",
+      "hold": [
+        253,
+        264
+      ]
+    },
+    {
+      "id": "IV",
+      "label": "IV",
+      "hold": [
+        301,
+        312
+      ]
+    }
+  ],
+  "buttonFrame": 74,
+  "film": {
+    "fps": 48,
+    "frames": 450,
+    "holdFrame": 76,
+    "desktop": "media/film-rise-20261205-1641/film/film-desktop-1920",
+    "phone": "media/film-rise-20261205-1641/film/film-phone",
+    "linenDesktop": "media/film-rise-20261205-1641/film/linen-desktop.webp",
+    "linenPhone": "media/film-rise-20261205-1641/film/linen-phone.webp",
+    "surroundDesktop": "#080706",
+    "surroundPhone": "#080706",
+    "desktopWide": "media/film-rise-20261205-1641/film/film-desktop-2560"
+  },
+  "repeatedFrames": [
+    [
+      1,
+      12
+    ],
+    [
+      49,
+      60
+    ],
+    [
+      156,
+      168
+    ],
+    [
+      205,
+      216
+    ],
+    [
+      253,
+      264
+    ],
+    [
+      301,
+      312
+    ]
+  ],
+  "fallbackSize": 400,
+  "formats": {
+    "avif": "../media/iv-sutra-avif-20261205-2205/frames/{size}/{n:04d}.avif",
+    "webp": "../media/iv-sutra-20261205-1641/frames/{size}/{n:04d}.webp"
+  }
+}

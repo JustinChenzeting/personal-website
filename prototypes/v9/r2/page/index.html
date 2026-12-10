@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0b09">
+  <title>Justin Zeting Chen · Physics, Mathematics &amp; Asian Studies at Cornell</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" as="font" href="type/garamond-roman.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="stage.css">
+  <link rel="stylesheet" href="opening.css">
+  <link rel="stylesheet" href="catalogue.css?v=20261205">
+  <noscript><style>
+    .site-bar { position: static; margin: 24px var(--outer); flex-wrap: wrap; }
+    main { display: flex; flex-direction: column; }
+    main .reader { position: static; order: -1; margin: 2rem var(--outer); }
+    .reader .spread, .reader .catalogue[hidden], .reader .catalogue-entry[hidden] {
+      display: block !important; position: static; margin-block: 2rem;
+    }
+    .reader :is(.identity, .welcome, .entries) { position: static; margin-block: 1rem; }
+    .reader .pursuit-index, .reader .reader-skip { display: none; }
+  </style></noscript>
+  <script>
+    const root = document.documentElement;
+    root.classList.add('in-opening');
+    const reviewFlags = new URLSearchParams(location.search);
+    root.toggleAttribute('data-returning', reviewFlags.has('returning'));
+    if (location.protocol !== 'file:') document.documentElement.classList.add('preparing');
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  </script>
+  <script defer src="opening.js?v=20261205-1"></script>
+  <script defer src="leaf.js"></script>
+  <script defer src="catalogue.js"></script>
+  <script defer src="../../vendor/lenis-1.1.20.min.js"></script>
+  <script type="module">if (location.protocol !== 'file:') import('./stage.js')</script>
+</head>
+<body>
+  <header class="site-bar">
+    <div class="profile-links" role="navigation" aria-label="Profile">
+      <a href="cv.html" data-cv>CV</a><span aria-hidden="true">·</span>
+      <a href="mailto:zc565@cornell.edu">Email</a><span aria-hidden="true">·</span>
+      <a href="https://www.linkedin.com/in/justin-chen-9801a3345/">LinkedIn</a>
+    </div>
+  </header>
+  <main>
+  <div class="sequence-scene">
+  <section id="opening" data-beat="poster" aria-label="Justin Zeting Chen’s Website. The lamp is lit.">
+    <div class="opening-gate">
+      <picture class="opening-poster">
+        <source media="(max-width: 700px)" data-file="poster-phone.webp">
+        <img data-file="poster-desktop.webp" alt="">
+      </picture>
+      <picture class="opening-held">
+        <source media="(max-width: 700px)" data-file="hold-phone.webp">
+        <img data-file="hold-desktop.webp" alt="">
+      </picture>
+      <video class="opening-film" preload="none" playsinline muted disablepictureinpicture aria-hidden="true"></video>
+    </div>
+    <button class="opening-play" type="button" hidden>Play opening</button>
+    <a class="skip-intro" href="#hero">skip intro ›</a>
+  </section>
+  <div class="stage-content">
+    <div class="track" aria-hidden="true"></div>
+    <div class="stage">
+      <div class="plate">
+        <img id="poster" width="800" height="800" alt="An ivory envelope sealed with a cinnabar seal reading 陳澤霆印." hidden>
+        <canvas id="plate" width="800" height="800" role="img" aria-label="An ivory envelope sealed with a cinnabar seal reading 陳澤霆印." hidden></canvas>
+      </div>
+    </div>
+    <section class="stills" aria-label="The letter and four pursuits">
+      <figure id="hero"><img loading="lazy" src="media/iv-sutra-20261205-1641/frames/400/0001.webp" width="800" height="800" alt="An ivory envelope sealed with a cinnabar seal reading 陳澤霆印."></figure>
+      <figure id="envelope"><img loading="lazy" src="media/iv-sutra-20261205-1641/frames/400/0054.webp" width="800" height="800" alt="The envelope opens; the seal stands on the raised flap above a blank ruled letter."></figure>
+      <figure id="I"><img loading="lazy" src="media/iv-sutra-20261205-1641/frames/400/0162.webp" width="800" height="800" alt="A light beam passes through two mirrors and a wound optical fibre, emerging as a spectrum."></figure>
+      <figure id="II"><img loading="lazy" src="media/iv-sutra-20261205-1641/frames/400/0210.webp" width="800" height="800" alt="Eight rows of blue micro-LEDs glow inside a ceramic carrier with gold wire bonds."></figure>
+      <figure id="III"><img loading="lazy" src="media/iv-sutra-20261205-1641/frames/400/0258.webp" width="800" height="800" alt="One carbon atom lifts from a hexagonal lattice between gold contacts."></figure>
+      <figure id="IV"><img loading="lazy" src="media/iv-sutra-20261205-1641/frames/400/0306.webp" width="800" height="800" alt="A section of the Flower Ornament Sutra (Kegon-kyō), copied in Japan in the twelfth century, with carnelian OCR boxes around one column of text."></figure>
+    </section>
+  </div>
+  </div>
+  <div class="reader">
+    <section class="hero spread" aria-labelledby="hero-name">
+      <div class="hero-copy">
+      <div class="identity">
+        <h1 id="hero-name" tabindex="-1">Justin Zeting Chen</h1>
+        <p class="chinese-name"><span lang="zh-Hant">陳澤霆</span><span class="seal-accent" aria-hidden="true"><span class="seal-spread"></span></span></p>
+        <p class="disciplines"><span class="subject-group">PHYSICS · MATHEMATICS</span><span class="subject-divider"> · </span><span class="subject-group">ASIAN STUDIES</span></p>
+      </div>
+      <p class="welcome">I’m an undergraduate at Cornell University studying physics, mathematics and Asian studies. In the <a href="https://riveralab.org/">Rivera Lab</a>, I simulate how light pulses travel through multimode optical fibres.</p>
+      </div>
+      <a class="reader-skip" href="#envelope">Explore the pursuits</a>
+    </section>
+    <div class="catalogue spread" hidden>
+      <nav class="pursuit-index" aria-label="Object states">
+        <ol>
+            <li><a href="#envelope" aria-label="✉ · Write to Justin"><span class="numeral">✉&#xfe0e;</span><span class="list-title">Write to Justin</span></a></li>
+            <li><a href="#I" aria-label="I · Nonlinear photonics"><span class="numeral">I</span><span class="list-title">Nonlinear photonics</span></a></li>
+            <li><a href="#II" aria-label="II · Micro-LEDs"><span class="numeral">II</span><span class="list-title">Micro-LEDs</span></a></li>
+            <li><a href="#III" aria-label="III · Graphene &amp; quantum wells"><span class="numeral">III</span><span class="list-title">Graphene &amp; quantum wells</span></a></li>
+            <li><a href="#IV" aria-label="IV · Digital Asian studies"><span class="numeral">IV</span><span class="list-title">Digital Asian studies</span></a></li>
+        </ol>
+        <label class="state-picker">
+          <span aria-hidden="true"><span class="picker-numeral">✉&#xfe0e;</span> <span class="divider">/</span> IV</span>
+          <select aria-label="Choose a pursuit">
+              <option value="envelope">✉&#xfe0e; · Write to Justin</option>
+              <option value="I">I · Nonlinear photonics</option>
+              <option value="II">II · Micro-LEDs</option>
+              <option value="III">III · Graphene &amp; quantum wells</option>
+              <option value="IV">IV · Digital Asian studies</option>
+          </select>
+        </label>
+      </nav>
+      <div class="entries">
+        <article class="catalogue-entry" data-state="envelope" data-slug="contact" aria-labelledby="title-envelope" hidden>
+          <span class="entry-numeral" aria-hidden="true">✉&#xfe0e;</span>
+          <h2 id="title-envelope">Write to Justin</h2>
+          <p class="entry-line">Write to me about research, collaboration, or anything on this page.</p>
+          <div class="contact-links">
+            <a class="catalogue-email" href="mailto:zc565@cornell.edu">zc565@cornell.edu</a>
+            <a href="https://www.linkedin.com/in/justin-chen-9801a3345/">LinkedIn</a>
+          </div>
+        </article>
+        <article class="catalogue-entry" data-state="I" data-slug="nonlinear-photonics" aria-labelledby="title-I" hidden>
+          <span class="entry-numeral" aria-hidden="true">I</span>
+          <h2 id="title-I">Nonlinear photonics</h2>
+          <p class="entry-line">Shaping light pulses in multimode fibres with LLM-guided Bayesian optimisation.</p>
+          <dl class="entry-details">
+            <div><dt>Where</dt><dd><a href="https://riveralab.org/">Rivera Lab</a>, Cornell University · <a href="https://www.duffield.cornell.edu/people/nicholas-rivera/">Professor Nicholas Rivera</a></dd></div>
+            <div><dt>When</dt><dd>2026 –</dd></div>
+          </dl>
+        </article>
+        <article class="catalogue-entry" data-state="II" data-slug="micro-leds" aria-labelledby="title-II" hidden>
+          <span class="entry-numeral" aria-hidden="true">II</span>
+          <h2 id="title-II">Micro-LEDs</h2>
+          <p class="entry-line">Designing InGaN/GaN micro-LED structures with Monte Carlo electron-beam simulation.</p>
+          <dl class="entry-details">
+            <div><dt>Where</dt><dd>LUMINOUS! NTU</dd></div>
+            <div><dt>When</dt><dd>2026</dd></div>
+          </dl>
+        </article>
+        <article class="catalogue-entry" data-state="III" data-slug="graphene-quantum-wells" aria-labelledby="title-III" hidden>
+          <span class="entry-numeral" aria-hidden="true">III</span>
+          <h2 id="title-III">Graphene &amp; quantum wells</h2>
+          <p class="entry-line">How carbon vacancies change graphene’s band gap (published, 2024); Al/AlGaN quantum wells.</p>
+          <dl class="entry-details">
+            <div><dt>Where</dt><dd>Independent research with Colm Durkan</dd></div>
+            <div><dt>When</dt><dd>2022 – 2024</dd></div>
+          </dl>
+        </article>
+        <article class="catalogue-entry" data-state="IV" data-slug="digital-asian-studies" aria-labelledby="title-IV" hidden>
+          <span class="entry-numeral" aria-hidden="true">IV</span>
+          <h2 id="title-IV">Digital Asian studies</h2>
+          <p class="entry-line">An AI-built database of transcribed records from Shenzhen’s market in 1949.</p>
+          <dl class="entry-details">
+            <div><dt>Where</dt><dd>National University of Singapore, with Prof. Zhou</dd></div>
+            <div><dt>When</dt><dd>2026 –</dd></div>
+            <div><dt>Plate</dt><dd>Senpukuji Burned Sutra, Japan, 12th c. · The Met, public domain</dd></div>
+          </dl>
+        </article>
+      </div>
+    </div>
+    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true" id="state-announcement"></p>
+  </div>
+  </main>
+  <a class="write" href="#envelope" hidden inert>
+    <img loading="lazy" fetchpriority="low" src="seal-icon.png" width="24" height="24" alt="">
+    <span>Write to Justin</span>
+  </a>
+  <progress class="opening-rule" aria-hidden="true" max="1" value="0" aria-label="Loading the plates"></progress>
+</body>
+</html>

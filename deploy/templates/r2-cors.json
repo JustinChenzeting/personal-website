@@ -1,0 +1,10 @@
+{
+  "rules": [{
+    "allowed": {
+      "origins": ["https://$domain", "https://www.$domain", "http://localhost:8787"],
+      "methods": ["GET", "HEAD"],
+      "headers": ["Range"]
+    },
+    "exposeHeaders": ["Content-Range", "Content-Length", "Accept-Ranges", "ETag"]
+  }]
+}

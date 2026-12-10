@@ -1,0 +1,12 @@
+deploy/dist/
+deploy/r2-upload/
+deploy/.build-*/
+deploy/wrangler.jsonc
+deploy/r2-cors.json
+.wrangler/
+node_modules/
+__pycache__/
+.DS_Store
+.env
+.env.*
+.dev.vars*
