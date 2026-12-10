@@ -46,12 +46,14 @@ def render(dist, record, public, font, origin):
     (dist / "robots.txt").write_text(robots.substitute(origin=origin))
     (dist / "404.html").write_text(Template((SEO / "404.html").read_text()).substitute(font=font))
     today = date.today().isoformat()
-    entries = [f"  <url><loc>{origin}{path}</loc><lastmod>{today}</lastmod></url>" for path in ("/", "/cv")]
+    entries = [f"  <url><loc>{origin}{path}</loc><lastmod>{today}</lastmod></url>" for path in ("/", "/cv", "/mh370")]
     (dist / "sitemap.xml").write_text('\n'.join(['<?xml version="1.0" encoding="UTF-8"?>',
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', *entries, '</urlset>', '']))
     facts = [f"{person['name']} ({', '.join(person['alternateName'])})", "Undergraduate at Cornell University.",
              "Physics, mathematics and Asian studies.", "", "Pursuits"]
     facts.extend(f"{p['title']} — {p['line']}" for p in public["pursuits"])
+    facts.extend(["", "MH370 research — flight timeline, satellite evidence, search models and 18 hypotheses.",
+                  origin + "/mh370"])
     facts.extend(["", f"{paper['cite']} {paper['venue']}. {DOI}", "", public["person"]["email"],
                   origin + "/", origin + "/cv", *person["sameAs"], ""])
     (dist / "llms.txt").write_text("\n".join(facts))

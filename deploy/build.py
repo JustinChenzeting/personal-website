@@ -158,7 +158,9 @@ class Bundle:
             self.enqueue(source)
         except FileNotFoundError as error:
             raise ValueError(f"{owner.name} references missing {raw}") from error
-        path = "/cv" if source == PAGE / "cv.html" else "/" + public_path(source)
+        path = "/" + public_path(source)
+        if source in (PAGE / "cv.html", PAGE / "mh370.html"):
+            path = "/" + source.stem
         return urlunsplit(("", "", path, parts.query, parts.fragment))
 
     def css(self, owner, text):
