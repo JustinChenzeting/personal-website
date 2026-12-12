@@ -27,11 +27,16 @@
 .skip-intro, .opening-play {
   position: absolute; display: grid; place-items: center; min-height: 44px;
   color: var(--gold); font: 13px/1.4 ui-monospace,Menlo,monospace;
-  text-decoration: none; background: none; border: 0;
+  text-decoration: none; border: 0; padding-inline: .75em;
+  background: var(--ground);
+  background: color-mix(in srgb, var(--ground) 90%, transparent);
 }
-.skip-intro { right: max(5vw,env(safe-area-inset-right)); bottom: max(4dvh,env(safe-area-inset-bottom)); }
+.skip-intro {
+  right: max(5vw,env(safe-area-inset-right)); bottom: max(4dvh,env(safe-area-inset-bottom));
+  margin-inline-end: -.75em;
+}
 .opening-play { bottom: 14%; cursor: pointer; }
-#opening :focus-visible { outline: 1px solid var(--gold); outline-offset: 4px; }
+#opening :focus-visible { outline: 1px solid var(--gold); outline-offset: -3px; }
 .skip-intro:hover { text-decoration: underline; text-underline-offset: .25em; }
 @media (prefers-reduced-motion: reduce) {
   .in-opening #opening { background: transparent; }

@@ -198,11 +198,16 @@
   film.addEventListener('ended', () => { void finish(); });
   async function run() {
     const {film: media} = await manifest;
+    // The letter is stationary at the start. Reuse the same decoded picture
+    // for the short loading hold, even if playback is delayed.
+    const poster = cover.querySelector('.opening-poster');
     for (const picture of cover.querySelectorAll('picture')) {
+      if (motion.matches || closing) break;
+      const files = media.holdUsesPoster ? poster : picture;
       const phoneSource = picture.querySelector('source');
       const desktopImage = picture.querySelector('img');
-      phoneSource.srcset = new URL(phoneSource.dataset.file, new URL(media.phone, document.baseURI)).href;
-      desktopImage.src = new URL(desktopImage.dataset.file, new URL(media.desktop, document.baseURI)).href;
+      phoneSource.srcset = new URL(files.querySelector('source').dataset.file, new URL(media.phone, document.baseURI)).href;
+      desktopImage.src = new URL(files.querySelector('img').dataset.file, new URL(media.desktop, document.baseURI)).href;
     }
     if (media.surroundDesktop) root.style.setProperty('--surround-desktop', media.surroundDesktop);
     if (media.surroundPhone) root.style.setProperty('--surround-phone', media.surroundPhone);

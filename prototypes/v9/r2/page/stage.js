@@ -5,9 +5,12 @@ const root = document.documentElement;
 const canvas = document.querySelector('#plate');
 const plate = document.querySelector('.plate');
 const poster = document.querySelector('#poster');
+const imprint = document.querySelector('#letter-imprint');
 const write = document.querySelector('.write');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const opening = window.sequenceOpening;
+const imprintReady = imprint.decode().catch(() => { imprint.hidden = true; });
+const heroReady = () => imprintReady.then(opening.plateReady);
 const clamp = value => Math.max(0, Math.min(1, value));
 
 async function start() {
@@ -94,10 +97,10 @@ async function start() {
           const tier = stillTier;
           Promise.resolve(tier.image(hero.frame)).then(async img => {
             if (tier.closed) return;
-            opening.plateReady();
+            heroReady();
             await gate;
             if (!tier.closed) hero.img.src = img.src;
-          }).catch(() => hero.img.decode().then(opening.plateReady).catch(() => {}));
+          }).catch(() => hero.img.decode().then(heroReady).catch(() => {}));
         }
       }
       syncPosition();
@@ -195,7 +198,33 @@ async function start() {
       return [await tier.image(n)];
     }
 
-    function draw([image, next, mix], size) {
+    // Projection of the printed area measured on the original Blender flap.
+    // Each row maps the unit plate by a 2x2 matrix and an offset in percent.
+    // Frame 13 is still closed. At 23 the printed face has turned away.
+    const lift = [
+      [1.00022, -0.00119, -0.00149, 0.99039, 0.0359, 0.4337],
+      [1.00056, -0.0047, -0.0059, 0.96161, 0.1587, 1.5868],
+      [1.00098, -0.01056, -0.0133, 0.91346, 0.3719, 3.4869],
+      [1.00137, -0.01883, -0.02386, 0.84504, 0.6865, 6.1671],
+      [1.00159, -0.02964, -0.03776, 0.75528, 1.1157, 9.6689],
+      [1.0015, -0.04308, -0.05522, 0.64333, 1.6728, 14.0246],
+      [1.00093, -0.05918, -0.07631, 0.50908, 2.3686, 19.2415],
+      [0.99977, -0.07787, -0.101, 0.3535, 3.2086, 25.2873],
+      [0.99787, -0.09895, -0.12905, 0.17888, 4.1913, 32.0804]
+    ];
+    function placeImprint(frame, mix = 0) {
+      const pose = !reduced && lift[frame - 14];
+      const visible = reduced ? frame < states[1].hold[0] : frame < 23;
+      imprint.style.opacity = visible ? 1 - mix : 0;
+      if (pose) {
+        const [a, b, c, d, x, y] = pose;
+        imprint.style.transform = `translate(${x}%, ${y}%) matrix(${a}, ${b}, ${c}, ${d}, 0, 0)`;
+      } else {
+        imprint.style.transform = '';
+      }
+    }
+
+    function draw([image, next, mix], size, frame) {
       if (canvas.width !== size) canvas.width = canvas.height = size;
       ctx.clearRect(0, 0, size, size);
       ctx.globalAlpha = next ? 1 - mix : 1;
@@ -207,6 +236,7 @@ async function start() {
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
       }
+      placeImprint(frame, mix);
     }
 
     function wake() {
@@ -260,7 +290,7 @@ async function start() {
           // The poster covers the first draw and the previous tier covers a resize.
           const nearest = tier.nearest(n, windowEnd(furthest));
           if (nearest && (!shown || nearest !== Number(canvas.dataset.frame))) {
-            draw([tier.ready.get(tier.path(nearest))], tier.size);
+            draw([tier.ready.get(tier.path(nearest))], tier.size, nearest);
             canvas.dataset.frame = nearest;
             syncCaption(nearest);
             canvas.hidden = false;
@@ -275,7 +305,7 @@ async function start() {
           velocity = 0;
           return;
         }
-        draw(images, tier.size);
+        draw(images, tier.size, n);
         shown = n;
         shownSize = tier.size;
         canvas.dataset.frame = n;
@@ -284,7 +314,7 @@ async function start() {
         poster.hidden = true;
         showCorner(n);
         syncCaption(n);
-        if (n === 1) opening.plateReady();
+        if (n === 1) heroReady();
         if (tier === sharper) {
           current.dispose();
           current = tier;
@@ -356,6 +386,7 @@ async function start() {
     // The HTML still also covers a failed or stalled first fitted decode.
     poster.src = (initial || hero).img.src;
     poster.alt = (initial || states[0]).img.alt;
+    if (canvas.hidden) placeImprint((initial || hero).frame);
     poster.hidden = false;
     if (opening.active) void heroGate(current);
     else streamWindow(wanted);

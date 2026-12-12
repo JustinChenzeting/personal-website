@@ -58,16 +58,17 @@
   ],
   "buttonFrame": 74,
   "film": {
-    "fps": 48,
-    "frames": 450,
-    "holdFrame": 76,
-    "desktop": "media/film-rise-20261205-1641/film/film-desktop-1920",
-    "phone": "media/film-rise-20261205-1641/film/film-phone",
-    "linenDesktop": "media/film-rise-20261205-1641/film/linen-desktop.webp",
-    "linenPhone": "media/film-rise-20261205-1641/film/linen-phone.webp",
+    "fps": 24,
+    "frames": 78,
+    "holdFrame": 3,
+    "desktop": "media/letter-20261212/film/film-desktop-1920",
+    "phone": "media/letter-20261212/film/film-phone",
+    "linenDesktop": "media/letter-20261212/film/linen-desktop.webp",
+    "linenPhone": "media/letter-20261212/film/linen-phone.webp",
     "surroundDesktop": "#080706",
     "surroundPhone": "#080706",
-    "desktopWide": "media/film-rise-20261205-1641/film/film-desktop-2560"
+    "desktopWide": "media/letter-20261212/film/film-desktop-2560",
+    "holdUsesPoster": true
   },
   "repeatedFrames": [
     [
