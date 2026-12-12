@@ -9,7 +9,7 @@ const imprint = document.querySelector('#letter-imprint');
 const write = document.querySelector('.write');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const opening = window.sequenceOpening;
-const imprintReady = imprint.decode().catch(() => { imprint.hidden = true; });
+const imprintReady = imprint.querySelector('img').decode().catch(() => { imprint.hidden = true; });
 const heroReady = () => imprintReady.then(opening.plateReady);
 const clamp = value => Math.max(0, Math.min(1, value));
 
@@ -201,6 +201,7 @@ async function start() {
     // Projection of the printed area measured on the original Blender flap.
     // Each row maps the unit plate by a 2x2 matrix and an offset in percent.
     // Frame 13 is still closed. At 23 the printed face has turned away.
+    const firstLift = 14;
     const lift = [
       [1.00022, -0.00119, -0.00149, 0.99039, 0.0359, 0.4337],
       [1.00056, -0.0047, -0.0059, 0.96161, 0.1587, 1.5868],
@@ -213,8 +214,8 @@ async function start() {
       [0.99787, -0.09895, -0.12905, 0.17888, 4.1913, 32.0804]
     ];
     function placeImprint(frame, mix = 0) {
-      const pose = !reduced && lift[frame - 14];
-      const visible = reduced ? frame < states[1].hold[0] : frame < 23;
+      const pose = !reduced && lift[frame - firstLift];
+      const visible = reduced ? frame < states[1].hold[0] : frame < firstLift + lift.length;
       imprint.style.opacity = visible ? 1 - mix : 0;
       if (pose) {
         const [a, b, c, d, x, y] = pose;

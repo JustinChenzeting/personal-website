@@ -34,11 +34,15 @@ body::before {
 .plate > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .stills img, #poster { display: block; object-fit: contain; }
 #letter-imprint, #hero::after { pointer-events: none; }
+/* The 400 × 96 print starts at (560,560) on the 1600-square plate.
+   Transform the full plate so the fold measurements stay in plate coordinates. */
 #letter-imprint { transform-origin: top left; }
+#letter-imprint img { position: absolute; left: 35%; top: 35%; width: 25%; height: 6%; }
+.original-stills #letter-imprint { display: none; }
 #hero img, #hero::after { grid-area: 1 / 1; }
-#hero::after {
+:root:not(.original-stills) #hero::after {
   content: "";
-  background: url("type/letter-imprint.webp") center / contain no-repeat;
+  background: url("type/letter-imprint-20261212.webp") calc(.35 * var(--stage)) calc(.35 * var(--stage)) / 25% 6% no-repeat;
 }
 .write {
   position: fixed; z-index: 3; right: max(4vw, env(safe-area-inset-right));

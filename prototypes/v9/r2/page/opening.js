@@ -11,6 +11,10 @@
   const stillsSource = new URLSearchParams(location.search).get('src') === 'stills';
   const manifestFile = stillsSource ? 'frames/manifest-stills.json' : 'frames/manifest.json';
   if (stillsSource) {
+    // The archived comparison film has an unprinted flap.
+    root.classList.add('original-stills');
+    cover.setAttribute('aria-label', 'Justin Zeting Chen’s Website. The lamp is lit.');
+    document.querySelector('#hero img').alt = 'An ivory envelope sealed with a cinnabar seal reading 陳澤霆印.';
     for (const img of document.querySelectorAll('.stills img')) {
       img.src = 'frames/800/' + img.src.split('/').pop() + '?v=20261205';
     }
