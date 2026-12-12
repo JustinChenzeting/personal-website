@@ -71,10 +71,27 @@ async function check() {
     await arrived('IV', 306);
     await page.locator('nav a[href="#I"]').click();
     await arrived('I', 162);
+    // A reversal before the object leaves I must not back up to the envelope.
+    await page.waitForTimeout(720);
+    await page.keyboard.press('PageDown');
+    await page.keyboard.press('PageUp');
+    await page.waitForTimeout(700);
+    await arrived('I', 162);
+    await page.keyboard.press('PageDown');
+    await page.waitForTimeout(380);
     await page.keyboard.press('PageDown');
     await arrived('II', 210);
+    await arrived('III', 258);
+    // A continuous slow trackpad movement can traverse successive entries.
+    await page.waitForTimeout(720);
+    const end = Date.now() + 7500;
+    while (Date.now() < end && !await page.locator('article[data-state="I"]:visible').count()) {
+      await page.mouse.wheel(0, -10);
+      await page.waitForTimeout(30);
+    }
+    await arrived('I', 162);
     assert.deepEqual(issues, []);
-    console.log('Rapid wheel, every complete entry, reversal, direct links and PageDown passed.');
+    console.log('Rapid and gentle scroll, complete entries, early and mid-move reversal, links and consecutive PageDown passed.');
   } finally {
     await browser.close();
   }

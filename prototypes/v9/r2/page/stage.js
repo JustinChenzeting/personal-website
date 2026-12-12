@@ -145,15 +145,21 @@ async function start() {
     const reduced = motion.matches;
     let shown = Number(canvas.dataset.frame) || 0, shownSize = 0;
     let wanted = shown || 1, previousTime = 0, request = 0, stepping = false;
-    let requestedState = hero;
+    let requestedState = hero, failedFrame = 0;
+
+    function crossfade(n) {
+      const index = Math.max(0, stateAt(n));
+      const left = states[index];
+      if (n <= left.hold[1]) return {left, mix:0};
+      const right = states[index + 1];
+      return {left, right, mix:(n - left.hold[1]) / (right.hold[0] - left.hold[1])};
+    }
 
     function syncCaption(painted) {
       if (!painted) return;
       if (reduced) {
-        const right = states.findIndex(state => state.hold[0] > painted);
-        const left = right < 0 ? states.length - 1 : Math.max(0, right - 1);
-        const split = right > 0 ? (states[left].hold[1] + states[right].hold[0]) / 2 : Infinity;
-        mark(states[painted > split ? right : left]);
+        const {left, right, mix} = crossfade(painted);
+        mark(mix > .5 ? right : left);
         return;
       }
       // Let the words arrive over the last few moving exposures. Both the
@@ -200,11 +206,8 @@ async function start() {
 
     async function samples(tier, n) {
       if (reduced) {
-        const next = states.findIndex(state => state.hold[0] > n);
-        const left = states[next < 0 ? states.length - 1 : Math.max(0, next - 1)];
-        if (n <= left.hold[1]) return [await tier.image(left.frame)];
-        const right = states[next];
-        const mix = (n - left.hold[1]) / (right.hold[0] - left.hold[1]);
+        const {left, right, mix} = crossfade(n);
+        if (!right) return [await tier.image(left.frame)];
         return [...await Promise.all([tier.image(left.frame), tier.image(right.frame)]), mix];
       }
       return [await tier.image(n)];
@@ -297,6 +300,7 @@ async function start() {
         }
         draw(images, tier.size, n);
         shown = n;
+        failedFrame = 0;
         shownSize = tier.size;
         canvas.dataset.frame = n;
         canvas.dataset.tier = tier.size;
@@ -318,11 +322,14 @@ async function start() {
         if (tier === sharper) {
           sharper.dispose();
           sharper = null;
-        } else if (shown) {
+        } else if (shown && failedFrame !== n) {
+          // The fitted image and low-resolution fallback both failed. Allow
+          // one retry, then use the static gallery at the intended section.
+          failedFrame = n;
           await new Promise(resolve => setTimeout(resolve, 250));
         } else {
           stop();
-          stills(active);
+          stills(requestedState);
         }
       } finally {
         if (generation === paintGeneration) {

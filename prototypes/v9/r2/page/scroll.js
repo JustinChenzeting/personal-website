@@ -46,20 +46,20 @@ export function mountScroll(states, {opening, reduced, seek, reader}) {
   let direction = 0, lastEvent = 0, amount = 0, consumed = false, readUntil = 0;
   const lenis = reduced ? null : new Lenis({virtualScroll: gesture, anchors: false});
 
-  function update() {
+  function update(scrubbing = false) {
     const point = map.at(opening.active ? 0 : window.scrollY);
     const {zone} = point;
     if (zone.kind === 'hold') current = zone.index;
     else current = Math.max(zone.index, Math.min(zone.index + 1, current));
-    seek(point.frame, states[drive?.direct ? drive.index : current], !!drive && !drive.direct);
+    seek(point.frame, states[drive?.index ?? current], scrubbing || (!!drive && !drive.direct));
   }
 
-  function write(y) {
+  function write(y, scrubbing = false) {
     y = Math.round(y);
     if (lenis) lenis.scrollTo(y, {immediate:true});
     else window.scrollTo(0, y);
     lastWrite = window.scrollY;
-    update();
+    update(scrubbing);
   }
 
   function cancel() {
@@ -71,7 +71,7 @@ export function mountScroll(states, {opening, reduced, seek, reader}) {
     readUntil = 0;
   }
 
-  function move(index, direct = false, immediate = false, pace = 1) {
+  function move(index, {direct = false, immediate = false, pace = 1} = {}) {
     cancel();
     const destination = map.holds[index];
     if (!destination) return;
@@ -82,7 +82,7 @@ export function mountScroll(states, {opening, reduced, seek, reader}) {
     const start = window.scrollY;
     const {zone} = map.at(start);
     direction = Math.sign(destination.centre - start);
-    drive = {index, direct};
+    drive = {index, direct, origin:zone.kind === 'hold' ? zone.index : null};
     // Holds contain identical images. Spend the time on the changing object.
     // The map already eases the plate sequence, so travel through it linearly.
     const from = direct || zone.kind !== 'hold' ? start : direction > 0 ? zone.end : zone.start;
@@ -104,8 +104,10 @@ export function mountScroll(states, {opening, reduced, seek, reader}) {
         write(to + (destination.centre - to) * (elapsed - lead - duration) / tail);
       } else {
         write(destination.centre);
+        const nextKey = drive.nextKey;
         drive = null;
-        readUntil = now + (states[index].id === 'envelope' ? 885 : 650);
+        readUntil = now + readingPause(index);
+        if (nextKey) step(nextKey, true, 1);
         return;
       }
       clock = requestAnimationFrame(tick);
@@ -115,19 +117,33 @@ export function mountScroll(states, {opening, reduced, seek, reader}) {
 
   function jump(state, immediate = false) {
     const index = states.indexOf(state);
-    if (index >= 0) move(index, true, immediate);
+    if (index >= 0) move(index, {direct:true, immediate});
+  }
+
+  function readingPause(index) {
+    return states[index].id === 'envelope' ? 885 : 650;
   }
 
   function step(dir, fresh, pace) {
-    const reversing = direction && dir !== direction;
+    const reversing = direction !== 0 && dir !== direction;
     if (!reversing && (drive || pending)) return;
-    if (reversing) cancel();
     const {zone} = map.at(window.scrollY);
+    if (reversing) {
+      // A reversal inside the departure hold cancels the move in place.
+      const atOrigin = zone.kind === 'hold' && (pending || drive?.origin === zone.index);
+      cancel();
+      if (atOrigin) {
+        direction = dir;
+        write(zone.centre);
+        readUntil = performance.now() + 320;
+        return;
+      }
+    }
     const index = zone.kind === 'hold' ? zone.index + dir : zone.index + (dir > 0 ? 1 : 0);
     if (!states[index]) return;
     direction = dir;
     if (reduced || reversing || zone.kind !== 'hold') {
-      move(index, false, false, pace);
+      move(index, {pace});
       return;
     }
 
@@ -139,10 +155,38 @@ export function mountScroll(states, {opening, reduced, seek, reader}) {
     function advance() {
       pending = 0;
       const now = performance.now();
-      if (now >= readUntil && reader.ready(id)) move(index, false, false, pace);
+      if (now >= readUntil && reader.ready(id)) move(index, {pace});
       else if (fresh && now < expires) pending = setTimeout(advance, 32);
     }
     advance();
+  }
+
+  // Let fine wheel input scrub the actual turn. A pause settles the partial
+  // turn, and subsequent slow deltas can continue after the reading pause.
+  function scrub(dir, distance) {
+    const {zone} = map.at(window.scrollY);
+    if (drive || pending || performance.now() < readUntil) return false;
+    if (zone.kind === 'hold' && !reader.ready(states[zone.index].id)) return false;
+    const index = zone.kind === 'hold' ? zone.index + dir : zone.index + (dir > 0 ? 1 : 0);
+    const dest = map.holds[index];
+    if (!dest) return true;
+    direction = dir;
+    clearTimeout(settle);
+    const start = zone.kind === 'transition' ? window.scrollY : dir > 0 ? zone.end : zone.start;
+    const next = start + dir * distance * 1.6;
+    if (dir > 0 ? next >= dest.start : next <= dest.end) {
+      write(dest.centre, true);
+      consumed = true;
+      amount = 0;
+      readUntil = performance.now() + readingPause(index);
+    } else {
+      write(next, true);
+      const point = map.at(window.scrollY);
+      if (point.zone.kind === 'transition') {
+        settle = setTimeout(() => move(point.zone.index + (point.progress >= .5 ? 1 : 0)), 190);
+      }
+    }
+    return true;
   }
 
   let inputDirection = 0, multiTouch = false;
@@ -169,7 +213,13 @@ export function mountScroll(states, {opening, reduced, seek, reader}) {
     inputDirection = dir;
     lastEvent = now;
     const distance = Math.abs(deltaY);
-    if (consumed && (touch || distance < 14)) return false;
+    if (consumed && touch) return false;
+    // Ignore the inertial tail while moving. Never discard a slow stream
+    // forever just because each packet is smaller than a wheel notch.
+    if (!touch && distance < 14 && (!consumed || (!drive && !pending && now >= readUntil))) {
+      if (scrub(dir, distance)) return false;
+    }
+    if (consumed && distance < 14) return false;
     amount += distance;
     if (amount >= (touch ? 32 : 46)) {
       step(dir, !consumed, 1 + .16 * Math.max(0, 1 - distance / 90));
@@ -193,7 +243,9 @@ export function mountScroll(states, {opening, reduced, seek, reader}) {
     else if (event.key === ' ') dir = event.shiftKey ? -1 : 1;
     else return;
     event.preventDefault();
-    step(dir, !event.repeat, 1);
+    // A second distinct keypress is deliberate. Never queue key repeats.
+    if (drive && dir === direction && !event.repeat) drive.nextKey = dir;
+    else step(dir, !event.repeat, 1);
   }
 
   window.addEventListener('scroll', () => {
@@ -203,8 +255,8 @@ export function mountScroll(states, {opening, reduced, seek, reader}) {
     cancel();
     update();
     const {zone, progress} = map.at(window.scrollY);
-    if (!reduced && zone.kind === 'transition') {
-      settle = setTimeout(() => move(zone.index + (progress >= .5 ? 1 : 0)), 240);
+    if (!reduced && zone.kind === 'transition' && (progress < .25 || progress > .75)) {
+      settle = setTimeout(() => move(zone.index + (progress > .75 ? 1 : 0)), 240);
     }
   }, {signal, passive:true});
   window.addEventListener('keydown', key, {signal, capture:true});
