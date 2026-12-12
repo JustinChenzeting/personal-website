@@ -1,5 +1,5 @@
 import {loadAssets, framePaths, suitableSize, FrameTier} from './sequence.js';
-import {mountScroll} from './scroll.js';
+import {mountScroll} from './scroll.js?v=20261212-2';
 
 const root = document.documentElement;
 const canvas = document.querySelector('#plate');
@@ -144,12 +144,24 @@ async function start() {
     let incoming, sharper, closed = false, painting = false;
     const reduced = motion.matches;
     let shown = Number(canvas.dataset.frame) || 0, shownSize = 0;
-    let wanted = shown || 1, position = wanted, velocity = 0, previousTime = 0, request = 0;
+    let wanted = shown || 1, previousTime = 0, request = 0, stepping = false;
     let requestedState = hero;
 
     function syncCaption(painted) {
-      const [first, last] = requestedState.hold;
-      mark(requestedState, wanted === requestedState.frame && painted >= first && painted <= last);
+      if (!painted) return;
+      if (reduced) {
+        const right = states.findIndex(state => state.hold[0] > painted);
+        const left = right < 0 ? states.length - 1 : Math.max(0, right - 1);
+        const split = right > 0 ? (states[left].hold[1] + states[right].hold[0]) / 2 : Infinity;
+        mark(states[painted > split ? right : left]);
+        return;
+      }
+      // Let the words arrive over the last few moving exposures. Both the
+      // displayed plate and the scroll target must agree before showing them.
+      const near = states.find(({hold:[first, last]}) =>
+        painted >= first - 3 && painted <= last + 3 && wanted >= first - 4 && wanted <= last + 4);
+      if (near && (stepping || near === requestedState)) mark(near);
+      else reader.show(null);
     }
 
     let furthest = 0, streamedState = -1, paintGeneration = 0;
@@ -244,33 +256,12 @@ async function start() {
       if (!request && !painting && !closed) request = requestAnimationFrame(paint);
     }
     function follow(time) {
-      // Keep small movements soft. A fast scroll can skip intermediate exposures.
-      if (reduced || Math.abs(wanted - shown) > 8) {
-        position = wanted;
-        velocity = 0;
-        return wanted;
-      }
-      // Exact critically damped spring step. A 110 ms smooth time gives
-      // a 2% step-response error after about 320 ms.
-      const dt = previousTime ? Math.max(0, Math.min(.064, (time - previousTime) / 1000)) : 1 / 60;
-      const omega = 2 / .110;
-      const offset = position - wanted;
-      if (velocity * offset > 0) velocity = 0;
-      const impulse = velocity + omega * offset;
-      const decay = Math.exp(-omega * dt);
-      position = wanted + (offset + impulse * dt) * decay;
-      velocity = (velocity - omega * impulse * dt) * decay;
-      if (offset * (position - wanted) <= 0 || (Math.abs(position - wanted) < .02 && Math.abs(velocity) < .5)) {
-        position = wanted;
-        velocity = 0;
-      }
-      // A cancelled decode can leave the spring ahead of a fresh scroll target.
-      if (shown) {
-        const lower = Math.max(shown - 2, Math.min(shown, wanted));
-        const upper = Math.min(shown + 2, Math.max(shown, wanted));
-        position = Math.max(lower, Math.min(upper, position));
-      }
-      return Math.round(position);
+      if (!stepping || !shown || reduced) return wanted;
+      // The scroll map already eases the movement. Limit late decodes without
+      // a second spring or a jump to the end of the shot.
+      const ms = previousTime ? time - previousTime : 16.67;
+      const limit = Math.max(1, Math.min(4, Math.ceil(ms * .105)));
+      return Math.max(shown - limit, Math.min(shown + limit, wanted));
     }
     async function paint(time) {
       request = 0;
@@ -281,12 +272,12 @@ async function start() {
       previousTime = time;
       try {
         if (n === shown && tier.size === shownSize && n === Number(canvas.dataset.frame)) return;
-        // A two-frame spring step must still paint the hand-off in either direction.
+        // Preserve the exact hand-off even when two frames advance together.
         if (!reduced && shown) {
           if (shown < buttonFrame && n > buttonFrame) n = buttonFrame;
           if (shown >= buttonFrame && n < buttonFrame) n = buttonFrame - 1;
         }
-        if (!reduced && !tier.ready.has(tier.path(n))) {
+        if (!reduced && !stepping && !tier.ready.has(tier.path(n))) {
           // Keep an actual decoded exposure visible while the desired one loads.
           // The poster covers the first draw and the previous tier covers a resize.
           const nearest = tier.nearest(n, windowEnd(furthest));
@@ -302,8 +293,6 @@ async function start() {
         if (closed || generation !== paintGeneration || tier !== (sharper || current)) return;
         if (reduced && n !== wanted) return;
         if (shown && (n - shown) * (wanted - shown) < 0) {
-          position = shown;
-          velocity = 0;
           return;
         }
         draw(images, tier.size, n);
@@ -338,14 +327,15 @@ async function start() {
       } finally {
         if (generation === paintGeneration) {
           painting = false;
-          if (position !== wanted || shown !== wanted || shownSize !== (sharper || current).size ||
+          if (shown !== wanted || shownSize !== (sharper || current).size ||
               shown !== Number(canvas.dataset.frame)) wake();
           else previousTime = 0;
         }
       }
     }
 
-    const navigation = mountScroll(states, {opening, reduced, seek(frame, state) {
+    const navigation = mountScroll(states, {opening, reduced, reader, seek(frame, state, step) {
+      stepping = step;
       const previous = wanted;
       requestedState = state;
       wanted = frame;
@@ -353,7 +343,7 @@ async function start() {
       streamWindow(frame);
       if (frame === previous && shown) return;
       if (!opening.active && frame !== previous) current.prefetchAhead(frame, Math.sign(frame - previous), windowEnd(furthest));
-      if (painting) {
+      if (painting && (!stepping || (wanted - shown) * (previous - shown) <= 0)) {
         // A slow request for the previous scroll position must not lock out
         // a fresh draw, especially when reversing into cached exposures.
         paintGeneration++;

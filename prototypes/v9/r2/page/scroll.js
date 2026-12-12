@@ -33,150 +33,203 @@ export function scrollMap(states, desktop) {
   return {zones, holds, distance:end, at};
 }
 
-function settleEdge(point) {
-  if (point.zone.kind !== 'transition') return null;
-  if (point.progress < .25) return point.zone.start;
-  if (point.progress > .75) return point.zone.end;
-  return null;
-}
-
-// Native scroll supplies the position. Lenis retains the site's wheel response;
-// only an explicit step or a short end-of-transition settle uses duration easing.
-export function mountScroll(states, {opening, reduced, seek}) {
+// Keep the original plate coordinates for links, native scroll and reduced motion.
+// Lenis normalises the wheel units and touch deltas. Only one clock moves the page.
+export function mountScroll(states, {opening, reduced, seek, reader}) {
   const wide = matchMedia('(min-width: 768px)');
-  let map = scrollMap(states, wide.matches);
-  const root = document.documentElement;
-  root.style.setProperty('--travel', map.distance + 'px');
   const listeners = new AbortController();
-  const options = {signal:listeners.signal, passive:true, capture:true};
-  const lenis = reduced ? null : new Lenis({lerp:.115, wheelMultiplier:1, smoothWheel:true, syncTouch:false, anchors:false});
-  let drive = null, timer, clock = 0, touching = false, closed = false, currentIndex = 0;
+  const {signal} = listeners;
+  let map = scrollMap(states, wide.matches);
+  const size = () => document.documentElement.style.setProperty('--travel', map.distance + 'px');
+  size();
+  let current = 0, drive = null, clock = 0, settle = 0, pending = 0, lastWrite = -1;
+  let direction = 0, lastEvent = 0, amount = 0, consumed = false, readUntil = 0;
+  const lenis = reduced ? null : new Lenis({virtualScroll: gesture, anchors: false});
+
   function update() {
     const point = map.at(opening.active ? 0 : window.scrollY);
     const {zone} = point;
-    // Through a transition the copy belongs to the last hold actually visited.
-    currentIndex = zone.kind === 'hold' ? zone.index :
-      Math.max(zone.index, Math.min(zone.index + 1, currentIndex));
-    const heroOpacity = zone.kind === 'transition' && zone.index === 0 ? 1 - easeInOutSine(point.progress) : 1;
-    seek(point.frame, states[currentIndex], currentIndex === 0 ? heroOpacity : 0);
+    if (zone.kind === 'hold') current = zone.index;
+    else current = Math.max(zone.index, Math.min(zone.index + 1, current));
+    seek(point.frame, states[drive?.direct ? drive.index : current], !!drive && !drive.direct);
   }
 
-  function tick(time) {
-    clock = 0;
-    lenis.raf(time);
-    if (lenis.isScrolling === 'smooth') clock = requestAnimationFrame(tick);
+  function write(y) {
+    y = Math.round(y);
+    if (lenis) lenis.scrollTo(y, {immediate:true});
+    else window.scrollTo(0, y);
+    lastWrite = window.scrollY;
+    update();
   }
-  function wakeClock() {
-    if (clock || !lenis || opening.active) return;
-    // Prime the clock before a new animation starts so idle time isn't integrated.
-    lenis.raf(performance.now());
-    clock = requestAnimationFrame(tick);
-  }
-  function cancelDrive() {
-    if (!drive) return;
+
+  function cancel() {
+    cancelAnimationFrame(clock);
+    clearTimeout(settle);
+    clearTimeout(pending);
+    pending = 0;
     drive = null;
-    lenis.stop();
-    lenis.start();
+    readUntil = 0;
   }
-  function travel(y, duration, easing, index = null) {
-    clearTimeout(timer);
-    cancelDrive();
-    if (!lenis || !duration) {
-      if (lenis) lenis.scrollTo(y, {immediate:true});
-      else window.scrollTo(0, y);
-      update();
+
+  function move(index, direct = false, immediate = false, pace = 1) {
+    cancel();
+    const destination = map.holds[index];
+    if (!destination) return;
+    if (reduced || immediate || destination.centre === window.scrollY) {
+      write(destination.centre);
       return;
     }
-    wakeClock();
-    drive = {index};
-    lenis.scrollTo(y, {duration, easing, onComplete:() => { drive = null; }});
-  }
-  function jump(state, immediate = false, duration = 1.1) {
-    const index = states.indexOf(state);
-    if (index >= 0) travel(map.holds[index].centre, immediate ? 0 : duration, easeInOutSine, index);
-  }
-  function settle() {
-    if (closed || reduced || drive || touching || opening.active) return;
-    const focus = document.activeElement;
-    if (focus?.matches(':focus-visible') && focus.closest('.reader, .site-bar, .write')) return;
-    const y = window.scrollY;
-    const edge = settleEdge(map.at(y));
-    if (lenis.isScrolling === 'smooth') {
-      // Never catch a passing edge when wheel damping is headed for the middle.
-      const destinationEdge = settleEdge(map.at(lenis.targetScroll));
-      if (destinationEdge == null) return;
-      if (edge !== destinationEdge) { arm(); return; }
+    const start = window.scrollY;
+    const {zone} = map.at(start);
+    direction = Math.sign(destination.centre - start);
+    drive = {index, direct};
+    // Holds contain identical images. Spend the time on the changing object.
+    // The map already eases the plate sequence, so travel through it linearly.
+    const from = direct || zone.kind !== 'hold' ? start : direction > 0 ? zone.end : zone.start;
+    const to = direct ? destination.centre : direction > 0 ? destination.start : destination.end;
+    const duration = direct ? 950 : Math.max(240, Math.abs(to - from) * (wide.matches ? 1.63 : 1.93) * pace);
+    const lead = from === start ? 0 : 55;
+    const tail = direct ? 0 : 65;
+    let elapsed = 0, last = performance.now();
+    function tick(now) {
+      // A late callback may slow the shot, but cannot fast-forward it.
+      elapsed += Math.min(34, Math.max(0, now - last));
+      last = now;
+      if (elapsed < lead) {
+        write(start + (from - start) * elapsed / lead);
+      } else if (elapsed < lead + duration) {
+        const t = (elapsed - lead) / duration;
+        write(from + (to - from) * (direct ? easeInOutSine(t) : t));
+      } else if (elapsed < lead + duration + tail) {
+        write(to + (destination.centre - to) * (elapsed - lead - duration) / tail);
+      } else {
+        write(destination.centre);
+        drive = null;
+        readUntil = now + (states[index].id === 'envelope' ? 885 : 650);
+        return;
+      }
+      clock = requestAnimationFrame(tick);
     }
-    if (edge != null) travel(edge, .5, t => 1 - (1-t) ** 3);
-  }
-  function arm() {
-    clearTimeout(timer);
-    if (!reduced && !drive && !touching && !opening.active) timer = setTimeout(settle, 160);
-  }
-  function input(event) {
-    if (opening.active) return;
-    cancelDrive();
-    clearTimeout(timer);
-    if (event.type === 'wheel' || event.type === 'touchend' || event.type === 'touchcancel') arm();
-  }
-  function touch(event) {
-    touching = event.touches.length > 0;
-    input(event);
-  }
-  function key(event) {
-    if (opening.active) return;
-    const pendingIndex = drive?.index;
-    input(event);
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
-      event.target.closest?.('input, textarea, select, button, [contenteditable]:not([contenteditable="false"])')) return;
-    let direction;
-    if (event.key === 'ArrowDown' || event.key === 'PageDown') direction = 1;
-    else if (event.key === 'ArrowUp' || event.key === 'PageUp') direction = -1;
-    else if (event.key === ' ') direction = event.shiftKey ? -1 : 1;
-    else return;
-    event.preventDefault();
-    const {zone} = map.at(window.scrollY);
-    const next = pendingIndex != null ? pendingIndex + direction : zone.kind === 'hold' ?
-      zone.index + direction : zone.index + (direction > 0 ? 1 : 0);
-    jump(states[Math.max(0, Math.min(states.length - 1, next))], false, .9);
+    clock = requestAnimationFrame(tick);
   }
 
-  lenis?.on('virtual-scroll', wakeClock);
-  lenis?.on('scroll', update);
-  window.addEventListener('scroll', () => {
-    update();
-    // For native touch/scrollbar motion, start the quiet interval again on each
-    // scroll event, including the inertial events after touchend.
-    if (!lenis?.isSmooth) arm();
-  }, options);
-  window.addEventListener('wheel', input, options);
-  window.addEventListener('pointerdown', input, options);
-  window.addEventListener('pointermove', () => { if (drive?.index === null) cancelDrive(); }, options);
-  window.addEventListener('focusin', () => { if (drive?.index === null) cancelDrive(); }, options);
-  for (const type of ['touchstart','touchmove','touchend','touchcancel']) window.addEventListener(type, touch, options);
-  window.addEventListener('keydown', key, {...options, passive:false});
-  wide.addEventListener('change', () => {
-    const point = map.at(window.scrollY), old = map.zones.indexOf(point.zone);
-    map = scrollMap(states, wide.matches);
-    root.style.setProperty('--travel', map.distance + 'px');
-    lenis?.resize();
-    const zone = map.zones[old];
-    if (!opening.active) travel(zone.start + (zone.end-zone.start) * point.progress, 0);
-  }, {signal:listeners.signal});
-  if (opening.active) {
-    lenis?.stop();
-    opening.finished.then(() => {
-      if (closed) return;
-      lenis?.start();
-      lenis?.resize();
-      update();
-    });
+  function jump(state, immediate = false) {
+    const index = states.indexOf(state);
+    if (index >= 0) move(index, true, immediate);
   }
+
+  function step(dir, fresh, pace) {
+    const reversing = direction && dir !== direction;
+    if (!reversing && (drive || pending)) return;
+    if (reversing) cancel();
+    const {zone} = map.at(window.scrollY);
+    const index = zone.kind === 'hold' ? zone.index + dir : zone.index + (dir > 0 ? 1 : 0);
+    if (!states[index]) return;
+    direction = dir;
+    if (reduced || reversing || zone.kind !== 'hold') {
+      move(index, false, false, pace);
+      return;
+    }
+
+    // Carry at most one deliberate new gesture through a reveal. Momentum
+    // cannot enqueue later sections. A change of direction clears it at once.
+    const id = states[zone.index].id;
+    if (id === 'hero') reader.hurryIntro();
+    const expires = performance.now() + 1150;
+    function advance() {
+      pending = 0;
+      const now = performance.now();
+      if (now >= readUntil && reader.ready(id)) move(index, false, false, pace);
+      else if (fresh && now < expires) pending = setTimeout(advance, 32);
+    }
+    advance();
+  }
+
+  let inputDirection = 0, multiTouch = false;
+  function gesture({event, deltaY, deltaX}) {
+    // Lenis calls this hook before handling zoom or preventing default.
+    // touchend repeats the final move, so only count actual movement.
+    if (event.type === 'touchstart') {
+      multiTouch = event.touches.length > 1;
+      consumed = false;
+      amount = 0;
+      return false;
+    }
+    const touch = event.type === 'touchmove';
+    if ((!touch && event.type !== 'wheel') || opening.active || event.defaultPrevented ||
+        event.ctrlKey || event.metaKey || (touch && multiTouch) || !event.cancelable ||
+        !deltaY || Math.abs(deltaX) > Math.abs(deltaY) ||
+        event.target.closest?.('input, select, textarea, [contenteditable="true"], [data-lenis-prevent]')) return false;
+    event.preventDefault();
+    const now = performance.now(), dir = Math.sign(deltaY);
+    if (dir !== inputDirection || (!touch && now - lastEvent > 185)) {
+      consumed = false;
+      amount = 0;
+    }
+    inputDirection = dir;
+    lastEvent = now;
+    const distance = Math.abs(deltaY);
+    if (consumed && (touch || distance < 14)) return false;
+    amount += distance;
+    if (amount >= (touch ? 32 : 46)) {
+      step(dir, !consumed, 1 + .16 * Math.max(0, 1 - distance / 90));
+      consumed = true;
+      amount = 0;
+    }
+    return false;
+  }
+
+  function key(event) {
+    if (opening.active || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+        event.target.closest?.('input, textarea, select, button, [contenteditable]:not([contenteditable="false"])')) return;
+    if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      jump(event.key === 'Home' ? states[0] : states.at(-1));
+      return;
+    }
+    let dir;
+    if (event.key === 'ArrowDown' || event.key === 'PageDown') dir = 1;
+    else if (event.key === 'ArrowUp' || event.key === 'PageUp') dir = -1;
+    else if (event.key === ' ') dir = event.shiftKey ? -1 : 1;
+    else return;
+    event.preventDefault();
+    step(dir, !event.repeat, 1);
+  }
+
+  window.addEventListener('scroll', () => {
+    if (window.scrollY === lastWrite || opening.active) return;
+    // Native scrollbar dragging and browser history still own their offsets.
+    lastWrite = -1;
+    cancel();
+    update();
+    const {zone, progress} = map.at(window.scrollY);
+    if (!reduced && zone.kind === 'transition') {
+      settle = setTimeout(() => move(zone.index + (progress >= .5 ? 1 : 0)), 240);
+    }
+  }, {signal, passive:true});
+  window.addEventListener('keydown', key, {signal, capture:true});
+  wide.addEventListener('change', () => {
+    const {zone, progress} = map.at(window.scrollY);
+    const slot = map.zones.indexOf(zone);
+    const resume = drive?.index;
+    cancel();
+    map = scrollMap(states, wide.matches);
+    size();
+    lenis?.resize();
+    const next = map.zones[slot];
+    if (!opening.active) {
+      write(next.start + (next.end - next.start) * progress);
+      if (resume != null) jump(states[resume]);
+    }
+  }, {signal});
+  opening.finished.then(() => {
+    if (signal.aborted) return;
+    lenis?.resize();
+    update();
+  });
   update();
   return {jump, destroy() {
-    closed = true;
-    clearTimeout(timer);
-    cancelAnimationFrame(clock);
+    cancel();
     listeners.abort();
     lenis?.destroy();
   }};

@@ -192,10 +192,13 @@
     }
   }
 
+  let acceleratedAt = 0;
   function run(duration, paint) {
+    acceleratedAt = 0;
     const start = performance.now();
     function tick(now) {
-      const elapsed = Math.max(0, Math.min(now - start, duration));
+      const extra = acceleratedAt ? Math.max(0, now - acceleratedAt) * 4 : 0;
+      const elapsed = Math.max(0, Math.min(now - start + extra, duration));
       paint(elapsed);
       raf = elapsed < duration ? requestAnimationFrame(tick) : 0;
     }
@@ -205,6 +208,8 @@
   function stop() { cancelAnimationFrame(raf); raf = 0; }
   window.leafType = {
     stop,
+    get busy() { return !!raf; },
+    hurry() { acceleratedAt ||= performance.now(); },
     recede(duration) {
       stop();
       if (!heroWords.length) return false;
@@ -231,8 +236,10 @@
       heroWords = hero ? words : [];
       if (still || !words.length) return 0;
       if (script) {
-        run(1500, elapsed => writeScript(words[0], elapsed));
-        return 1500;
+        const duration = 690;
+        // Scale the original nib and drying times together.
+        run(duration, elapsed => writeScript(words[0], elapsed * 1500 / duration));
+        return duration;
       }
       const sheen = hero ? (fast ? 130 : 510) : 70;
       const step = hero ? (fast ? 35 : 90) : 18;

@@ -62,6 +62,7 @@
     const current = transition;
     const a = el.animate(frames, {duration, delay, easing: ease, fill:'backwards', ...options});
     effects.add(a);
+    a.oncancel = () => effects.delete(a);
     a.onfinish = () => {
       // Exit effects hold their last frame until clear() hides the outgoing copy.
       if (options.fill !== 'both') effects.delete(a);
@@ -221,12 +222,12 @@
     if (reduce.matches) { animate(current, [{opacity:0},{opacity:1}], 150); return; }
     if (previous === 'hero') animate(index, [{opacity:0,translate:'0 12px'},{opacity:1,translate:'0 0'}], 450);
     if (!script) animate(title, [{opacity:0,translate:'0 12px'},{opacity:1,translate:'0 0'}], 450);
-    lines(current.querySelector('.entry-line'), script ? 770 : 0, 400, 50);
+    lines(current.querySelector('.entry-line'), script ? 230 : 0, 300, 38);
     current.querySelectorAll('.detail-rule').forEach((rule, i) => {
-      const delay = script ? 1000 : 60 + 50 * i;
+      const delay = script ? 310 : 40 + 40 * i;
       animate(rule, [{transform:'scaleX(0)'},{transform:'scaleX(1)'}], 300, delay);
       for (const el of rule.parentElement.children) {
-        if (el !== rule) animate(el, [{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}], 300, delay + 80);
+        if (el !== rule) animate(el, [{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}], 250, delay + 60);
       }
     });
   }
@@ -267,7 +268,17 @@
     if (visible) leave();
     else enter();
   }
-  window.stageCatalogue = {show, hydrate};
+  // Account for wrapping and font changes using the animations actually
+  // running, including the handwriting drawn on the title canvas.
+  function ready(id) {
+    return visible === id && !leaving && !effects.size && !window.leafType?.busy;
+  }
+  function hurryIntro() {
+    if (visible !== 'hero' || leaving) return;
+    for (const effect of effects) effect.updatePlaybackRate(5);
+    window.leafType?.hurry();
+  }
+  window.stageCatalogue = {show, hydrate, ready, hurryIntro};
   picker.addEventListener('change', () => links.get(picker.value)?.click());
   hero.querySelector('.reader-skip').addEventListener('click', event => {
     event.preventDefault();
