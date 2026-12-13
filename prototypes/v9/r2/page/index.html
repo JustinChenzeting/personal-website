@@ -25,10 +25,20 @@
   </style>
   <script>
     const root = document.documentElement;
+    function showStaticPage() {
+      window.sequenceOpening?.skip();
+      root.classList.remove('interactive', 'in-opening', 'preparing');
+    }
+    // Keep the writing reachable if either a script or its data never arrives.
+    const startupLimit = setTimeout(() => {
+      if (!window.stageCatalogue) return showStaticPage();
+      window.stageCatalogue.useStills();
+      window.sequenceOpening.skip();
+    }, 4000);
     root.classList.add('interactive', 'in-opening');
     const reviewFlags = new URLSearchParams(location.search);
     root.toggleAttribute('data-returning', reviewFlags.has('returning'));
-    if (location.protocol !== 'file:') document.documentElement.classList.add('preparing');
+    if (location.protocol !== 'file:') root.classList.add('preparing');
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   </script>
   <script defer src="opening.js?v=20261212-3"></script>
@@ -37,12 +47,12 @@
   <script defer src="../../vendor/lenis-1.1.20.min.js"></script>
   <script type="module">
     const opening = window.sequenceOpening;
-    if (!opening || !window.stageCatalogue) {
-      opening?.skip();
-      document.documentElement.classList.remove('interactive', 'in-opening', 'preparing');
+    if (!opening || !window.stageCatalogue || !root.classList.contains('interactive')) {
+      showStaticPage();
     } else if (location.protocol !== 'file:') {
-      import('./stage.js?v=20261212-3').catch(window.stageCatalogue.useStills);
+      await import('./stage.js?v=20261212-3').catch(window.stageCatalogue.useStills);
     }
+    clearTimeout(startupLimit);
   </script>
 </head>
 <body>
@@ -182,5 +192,13 @@
     <span>Write to Justin</span>
   </a>
   <progress class="opening-rule" aria-hidden="true" max="1" value="0" aria-label="Loading the plates"></progress>
+  <script>
+    document.querySelector('.skip-intro').addEventListener('click', event => {
+      event.preventDefault();
+      if (window.stageCatalogue) window.sequenceOpening.skip();
+      else showStaticPage();
+      document.getElementById('hero-name').focus({preventScroll:true});
+    });
+  </script>
 </body>
 </html>

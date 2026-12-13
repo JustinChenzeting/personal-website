@@ -1,10 +1,10 @@
 (() => {
   const root = document.documentElement;
+  if (!root.classList.contains('interactive')) return;
   const cover = document.querySelector('#opening');
   const film = cover.querySelector('video');
   const waitRule = document.querySelector('.opening-rule');
   const playButton = cover.querySelector('.opening-play');
-  const skip = cover.querySelector('.skip-intro');
   const content = [...document.querySelectorAll('.stage-content,.reader,.site-bar')];
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const phone = matchMedia('(max-width: 700px)');
@@ -161,11 +161,6 @@
     releaseLoading();
     release(skipNow);
   }
-  skip.addEventListener('click', event => {
-    event.preventDefault();
-    opening.skip();
-    document.querySelector('#hero-name').focus({preventScroll:true});
-  });
   motion.addEventListener('change', () => { if (motion.matches) void finish(); });
   let holding = false, resumed = false, holdTime = 0, movieURL;
   finished.then(() => { if (movieURL) URL.revokeObjectURL(movieURL); });

@@ -234,7 +234,7 @@ export function mountScroll(states, {opening, reduced, seek, reader}) {
 
   function key(event) {
     if (opening.active || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
-        event.target.closest?.('input, textarea, select, button, [contenteditable]:not([contenteditable="false"])')) return;
+        event.target.closest?.('input, textarea, select, button, [data-lenis-prevent], [contenteditable]:not([contenteditable="false"])')) return;
     if (event.key === 'Home' || event.key === 'End') {
       event.preventDefault();
       jump(event.key === 'Home' ? states[0] : states.at(-1));

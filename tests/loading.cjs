@@ -23,12 +23,15 @@ async function check() {
     await skip.locator('.skip-intro').click();
     await skip.locator('#hero-name:focus').waitFor({timeout:1500});
     await skip.locator('.profile-links a').first().waitFor({timeout:1500});
+    assert.equal(await skip.locator('.welcome.masked-lines').count(), 0);
     await skip.close();
 
     // The authored text is still available without the optional record.
-    const record = await visit({block:/\/content\.json/, hash:'#IV'});
-    await record.getByRole('heading', {name:'Digital Asian studies'}).waitFor();
-    await record.close();
+    for (const block of [/\/content\.json/, /\/stage\.js/]) {
+      const page = await visit({block, hash:'#IV'});
+      await page.getByRole('heading', {name:'Digital Asian studies'}).waitFor();
+      await page.close();
+    }
 
     const script = await visit({block:/\/opening\.js/});
     await script.locator('.profile-links a').first().waitFor();
@@ -45,9 +48,23 @@ async function check() {
     const frames = resources.filter(url => /\/frames\/(?!400\/)\d+\/\d+\.(avif|webp)/.test(url));
     assert.ok(frames.length > 0 && frames.length <= 2, 'Unexpected fitted still count: ' + frames.length);
     assert.ok(!resources.some(url => /\.(mp4|webm)(\?|$)/.test(url)), 'Reduced motion requested a movie');
+
+    // On a short screen, End inside the details scrolls to the credit.
+    await still.setViewportSize({width:320, height:414});
+    await still.keyboard.press('End');
+    await still.getByRole('heading', {name:'Digital Asian studies'}).waitFor();
+    await still.getByRole('button', {name:'Details'}).focus();
+    await still.keyboard.press('Enter');
+    await still.keyboard.press('Tab');
+    await still.keyboard.press('End');
+    await still.waitForFunction(() => {
+      const area = document.activeElement;
+      return area.matches('.entries') && area.scrollTop > 0 &&
+        area.scrollTop + area.clientHeight >= area.scrollHeight - 1;
+    });
     await still.close();
     assert.deepEqual(errors, []);
-    console.log('Skip without script font, missing data and controller, and reduced-motion loading passed.');
+    console.log('Skip, failure fallbacks, section links, reduced-motion loading and keyboard access passed.');
   } finally {
     await browser.close();
   }

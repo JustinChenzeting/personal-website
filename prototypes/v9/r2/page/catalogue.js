@@ -1,4 +1,6 @@
 (() => {
+  const opening = window.sequenceOpening;
+  if (!opening || !document.documentElement.classList.contains('interactive')) return;
   const hero = document.querySelector('.hero'), catalogue = document.querySelector('.catalogue');
   const bar = document.querySelector('.site-bar'), welcome = hero.querySelector('.welcome');
   const names = [hero.querySelector('h1'), hero.querySelector('[lang="zh-Hant"]')];
@@ -191,6 +193,8 @@
     document.documentElement.style.setProperty('--entry-shift', -lift + 'px');
     copy.style.maxHeight = limit;
     copy.toggleAttribute('data-lenis-prevent', !!limit);
+    if (limit) copy.tabIndex = 0;
+    else copy.removeAttribute('tabindex');
     copy.scrollTop = 0;
   }
   details.addEventListener('click', () => showDetails(details.getAttribute('aria-expanded') !== 'true'));
@@ -307,7 +311,7 @@
     for (const effect of effects) effect.updatePlaybackRate(5);
     window.leafType?.hurry();
   }
-  window.stageCatalogue = {show, hydrate, ready, hurryIntro};
+  window.stageCatalogue = {show, hydrate, ready, hurryIntro, useStills, usingStills:false};
   picker.addEventListener('change', () => links.get(picker.value)?.click());
   hero.querySelector('.reader-skip').addEventListener('click', event => {
     event.preventDefault();
@@ -315,24 +319,29 @@
   });
   bar.addEventListener('focusin', () => bar.getAnimations().forEach(animation => animation.cancel()));
 
-  const opening = window.sequenceOpening;
-  if (!opening) return;
   // File previews and failed stage imports share the same native scroll gallery.
   function useStills() {
+    if (window.stageCatalogue.usingStills) return;
+    window.stageCatalogue.usingStills = true;
     document.documentElement.classList.remove('preparing', 'motion');
     const figures = [...document.querySelectorAll('.stills figure')];
     opening.preloadStills(figures.map(figure => figure.querySelector('img')));
-    window.addEventListener('scroll', () => {
+    function syncFigure() {
       const closest = figures.reduce((best, el) => Math.abs(el.getBoundingClientRect().top) < Math.abs(best.getBoundingClientRect().top) ? el : best);
       show(closest.id);
-    }, {passive:true});
+    }
+    window.addEventListener('scroll', syncFigure, {passive:true});
+    opening.finished.then(() => {
+      const linked = figures.find(figure => '#' + figure.id === location.hash);
+      if (linked) window.scrollTo(0, window.scrollY + linked.getBoundingClientRect().top);
+      syncFigure();
+    });
   }
-  window.stageCatalogue.useStills = useStills;
   if (location.protocol === 'file:') useStills();
   opening.finished.then(skipped => {
+    if (!document.documentElement.classList.contains('interactive')) return;
     released = true;
-    enter(skipped && !fontsReady);
-    if (skipped) bar.getAnimations().forEach(animation => animation.cancel());
+    enter(skipped);
   });
 
   let resizeTimer, width = innerWidth, height = innerHeight, dpr = devicePixelRatio;

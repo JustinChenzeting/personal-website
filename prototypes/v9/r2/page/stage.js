@@ -15,9 +15,11 @@ const clamp = value => Math.max(0, Math.min(1, value));
 
 async function start() {
   const {manifest, record, canUseAvif} = await loadAssets();
+  const reader = window.stageCatalogue;
+  // A late response must not take over a gallery the visitor is already reading.
+  if (reader.usingStills) return;
   const {buttonFrame} = manifest;
   write.hidden = false;
-  const reader = window.stageCatalogue;
   if (record) reader.hydrate(record);
   const sizes = [...new Set(manifest.sizes)].sort((a, b) => a - b);
   const fittedSize = width => {
