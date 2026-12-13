@@ -5,8 +5,9 @@
   position: fixed; inset: 0; z-index: 5; display: grid; place-items: center;
   overflow: hidden; touch-action: none; background: var(--surround);
 }
-.opening-gate { position: absolute; width: var(--gate-width); aspect-ratio: var(--gate-aspect); }
+.opening-gate { position: absolute; isolation: isolate; width: var(--gate-width); aspect-ratio: var(--gate-aspect); }
 .opening-gate > *, .opening-gate img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.opening-light { mix-blend-mode: overlay; pointer-events: none; }
 .opening-gate :is(.opening-held,.opening-film) { visibility: hidden; }
 [data-returning] [data-beat="poster"] .opening-held,
 [data-beat="hold"] .opening-held,

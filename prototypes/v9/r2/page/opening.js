@@ -354,6 +354,74 @@
     return stamp;
   }
 
+  // Project the high left window onto the flap. Only the soft highlight needs
+  // a separate blend surface. Shade and the light in the air sit beneath the dust.
+  function windowLight(ctx) {
+    if (!CSS.supports('mix-blend-mode', 'overlay')) return null;
+    const {width, height} = ctx.canvas;
+    const glass = document.createElement('canvas');
+    glass.width = width / 4;
+    glass.height = height / 4;
+    glass.className = 'opening-light';
+    glass.setAttribute('aria-hidden', 'true');
+    const key = glass.getContext('2d');
+    if (!key) return null;
+    key.scale(.25, .25);
+    ctx.canvas.before(glass);
+
+    function band(surface, [x0, y0], [x1, y1], color, stops) {
+      const gradient = surface.createLinearGradient(x0, y0, x1, y1);
+      for (const [offset, alpha] of stops) {
+        gradient.addColorStop(offset, 'rgba(' + color + ',' + alpha + ')');
+      }
+      surface.fillStyle = gradient;
+      surface.fillRect(0, 0, width, height);
+    }
+
+    function draw(t, pull, project) {
+      key.clearRect(0, 0, width, height);
+      const intensity = ease(t, .14, .86) * (1 - ease(t, 1.84, 2.79));
+      if (intensity < .001) return;
+      const [x, y, scale] = project(12, 2 + 5*pull, 1.8);
+      const [endX, endY] = project(61, -25 + 5*pull, 1.8);
+      const angle = Math.atan2(endY - y, endX - x);
+      const nx = sin(angle), ny = -cos(angle);
+      const radius = scale * (29 + 18*pull);
+      const start = [x - nx*radius, y - ny*radius];
+      const end = [x + nx*radius, y + ny*radius];
+
+      ctx.save();
+      ctx.globalAlpha = key.globalAlpha = intensity;
+      band(key, start, end, '255,206,125',
+        [[0,0], [.22,.008], [.32,.13], [.42,.375], [.54,.45], [.68,.36], [.83,.11], [1,0]]);
+      band(ctx, start, end, '11,9,8',
+        [[0,.33], [.11,.31], [.21,.23], [.31,.091], [.4,.01], [.47,0], [.74,0], [.92,.075], [1,.105]]);
+      band(ctx, project(12, 12, 1.8), project(75, -30, 1.8), '11,9,8',
+        [[0,0], [.23,.024], [.51,.141], [.8,.31], [1,.345]]);
+
+      // A faint pool in the air emerges as the camera clears the top edge.
+      const [left, top, airScale] = project(-70, 44, 12);
+      ctx.translate(left, top);
+      ctx.rotate(angle);
+      ctx.scale(145*airScale, 28*airScale);
+      const air = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      air.addColorStop(0, 'rgba(255,194,85,.084)');
+      air.addColorStop(.56, 'rgba(255,194,85,.03)');
+      air.addColorStop(1, 'rgba(255,194,85,0)');
+      ctx.globalAlpha = intensity * ease(t, .65, 1.68);
+      ctx.fillStyle = air;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+
+      // The same band catches each grain, with a wider penumbra in the air.
+      return (gx, gy) => {
+        const across = abs((gx - x)*nx + (gy - y)*ny) / radius;
+        return intensity * (1 - .8*ease(across, .24, 1.95));
+      };
+    }
+    return {draw, remove() { glass.remove(); glass.width = 0; }};
+  }
+
   function createLayer() {
     const phone = film.videoHeight > film.videoWidth;
     const canvas = document.createElement('canvas');
@@ -369,6 +437,8 @@
     const grains = makeGrains();
     const ratio = phone ? .648 : 1;
     film.after(canvas);
+    const gold = sprite('255,186,52');
+    const windowBeam = gold && windowLight(ctx);
 
     function dab(stamp, x, y, radius, alpha, stretch = 1) {
       if (alpha <= .008) return;
@@ -383,6 +453,7 @@
       const f = min(1, max(0, (t * 24 - 3) / 65));
       const pull = f*f*f*(10 + f*(6*f - 15));
       const project = camera(pull, canvas.width, canvas.height, phone);
+      const lightAt = windowBeam?.draw(t, pull, project);
 
       for (const p of grains) {
         const time = t - p.delay;
@@ -419,9 +490,18 @@
         dab(p.accent > .4 ? sun : flax, x - radius*.15, y - radius*.14,
           radius*(p.low ? 1.17 : 1), strength*(p.low ? .84 : .97), p.low ? 1.18 : 1);
         if (p.near || p.low) dab(flax, x, y, radius*2.5, strength*(p.near ? .16 : .07));
+        if (lightAt) {
+          const glint = strength * lightAt(x, y);
+          dab(gold, x, y, radius*3.3, glint*(.08 + .22*exposure));
+          dab(gold, x, y, radius*1.34, glint*.86, p.low ? 1.17 : 1);
+        }
       }
     }
-    return {draw, remove() { canvas.remove(); canvas.width = 0; }};
+    return {draw, remove() {
+      windowBeam?.remove();
+      canvas.remove();
+      canvas.width = 0;
+    }};
   }
 
   const videoFrames = !!film.requestVideoFrameCallback && !!film.cancelVideoFrameCallback;
