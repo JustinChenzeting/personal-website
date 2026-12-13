@@ -276,146 +276,226 @@
   }
 })();
 
-// Paper dust in the opening camera.
+// The opening is a 24 fps film. This decorative layer follows its clock and never holds playback.
 (() => {
-  if (!window.sequenceOpening?.active || location.protocol === "file:") return;
-  const film = document.querySelector('.opening-film');
+  const opening = window.sequenceOpening;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const {sin, cos, PI, abs, min, max, exp} = Math;
-  const saturate = x => min(1,max(0,x));
-  const smooth = x => (x=saturate(x), x*x*(3-2*x));
-  const weight = (x,lo,hi) => smooth((x-lo)/(hi-lo));
-  let seed = 504203;
-  const rand = () => (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
-  const bell = () => rand()+rand()+rand()-1.5;
+  if (!opening?.active || motion.matches || document.documentElement.classList.contains('original-stills')) return;
+  const film = document.querySelector('.opening-film');
+  const {sin, cos, PI, abs, min, max, hypot} = Math;
 
-  // Original Blender camera • world units in mm. Lens shifts use the horizontal sensor size.
-  function camera(t, width, height, phone) {
-    const d = saturate((t*24-3)/65);
-    const u = d*d*d*(10+d*(6*d-15));
-    const arc=.203500486, a=sin(arc*(1-u))/sin(arc), b=sin(arc*u)/sin(arc);
-    const w=.88328976*a+.93405175*b, x=.45364511*a+.35031334*b;
-    const y=.08612721*a+.01129998*b, z=.08116293*a-.06855808*b;
-    const distance = 110 * (585.85334/110)**u;
-    const focus = 50*width/(36-(phone?12.33554:0)*u);
-    const cx = width*(.5+(phone?-.00380248:.14020878)*u);
-    const cy = height/2-width*(phone?.00524712:.00344917)*u;
-    return (X,Y,Z) => {
-      X-=17*(1-u); Y+=3*(1-u); Z-=1.86*(1-u);
-      const rx = X*(1-2*(y*y+z*z)) + Y*2*(x*y+w*z) + Z*2*(x*z-w*y);
-      const ry = X*2*(x*y-w*z) + Y*(1-2*(x*x+z*z)) + Z*2*(y*z+w*x);
+  function ease(value, from, to) {
+    const f = min(1, max(0, (value - from) / (to - from)));
+    return f * f * (3 - 2 * f);
+  }
+
+  // Follow the 50 mm lens, focus pull and two sensor shifts from Letter/studio/build.py.
+  // The start and end quaternions are separated by .2035 radians. Distances are in mm.
+  function camera(pull, width, height, phone) {
+    const arc = .203500486;
+    const a = sin(arc * (1 - pull)) / sin(arc), b = sin(arc * pull) / sin(arc);
+    const w = .88328976*a + .93405175*b, x = .45364511*a + .35031334*b;
+    const y = .08612721*a + .01129998*b, z = .08116293*a - .06855808*b;
+    const distance = 110 * (585.85334 / 110) ** pull;
+    const focal = 50 * width / (36 - (phone ? 12.33554 : 0) * pull);
+    const cx = width * (.5 + (phone ? -.00380248 : .14020878) * pull);
+    const cy = height / 2 - width * (phone ? .00524712 : .00344917) * pull;
+    return (X, Y, Z) => {
+      X -= 17 * (1 - pull);
+      Y += 3 * (1 - pull);
+      Z -= 1.86 * (1 - pull);
+      const right = X*(1-2*(y*y+z*z)) + Y*2*(x*y+w*z) + Z*2*(x*z-w*y);
+      const up = X*2*(x*y-w*z) + Y*(1-2*(x*x+z*z)) + Z*2*(y*z+w*x);
       const depth = X*2*(x*z+w*y) + Y*2*(y*z-w*x) + Z*(1-2*(x*x+y*y));
-      const scale=focus/(distance-depth);
-      const coc = 25*abs(depth)*scale/((19+61*u)*(distance-50));
-      return [cx+scale*rx,cy-scale*ry,scale,coc];
+      const scale = focal / (distance - depth);
+      const blur = 25 * abs(depth) * scale / ((19 + 61 * pull) * (distance - 50));
+      return [cx + scale * right, cy - scale * up, scale, blur];
     };
   }
-  // Two air currents. The slow one swirls above the folded paper. The low one lifts from the left.
-  function cloud(low,count) {
-    return Array.from({length:count},(_,i)=>{
-      const near = !low && i%8===0;
-      return {
-        low, near,
-        x: low ? -156+bell()*85 : 5+bell()*56,
-        y: low ? 32+bell()*74 : -10+bell()*52,
-        height: low ? 1.1+rand()**2*7 : near ? 25+rand()*29 : 2.5+rand()**2*18,
-        flow: low ? 47+rand()*40 : 16+rand()*20,
-        phase: rand()*PI*2,
-        delay: rand()*.53,
-        size: (low?.12:.048)+(low?.24:.116)*rand()**2,
-        accent: rand(),
-        spin: .8+rand()*2.2
-      };
-    });
+
+  // Four bowed triangles meet at the seal. Use the same rise as the folded stock in letter.py.
+  const halfWidth = 90, halfHeight = 57, sealX = 17.21, sealY = -2.92;
+  function paperHeight(x, y) {
+    const across = (x - sealX) / ((x > sealX ? halfWidth : -halfWidth) - sealX);
+    const along = (y - sealY) / ((y > sealY ? halfHeight : -halfHeight) - sealY);
+    const rise = along > across ? (y > sealY ? 2 : 1.42) : (x > sealX ? 1.18 : .92);
+    const fold = (1 - max(across, along)) / 1.014;
+    return rise * (.24 + .76 * fold) + 1.36 * sin(PI * fold);
   }
-  const grains = [...cloud(false,43), ...cloud(true,46)];
-  const canvas = document.createElement('canvas');
-  canvas.setAttribute('aria-hidden','true');
-  canvas.style.pointerEvents='none';
-  canvas.className='opening-dust';
-  let ctx, phone;
-  function attach(){
-    if (ctx) return;
-    phone=film.videoHeight>film.videoWidth;
-    canvas.width=phone?648:1600;
-    canvas.height=phone?1152:900;
-    ctx=canvas.getContext('2d');
-    film.after(canvas);
-  }
-  function sprite(color,soft=false) {
-    const s=document.createElement('canvas'); s.width=s.height=48;
-    const g=s.getContext('2d'), grad=g.createRadialGradient(24,24,0,24,24,24);
-    for (const [f,o] of (soft?[[0,1],[.36,.73],[.72,.2],[1,0]]:[[0,1],[.29,.94],[.58,.49],[.78,.17],[1,0]]))
-      grad.addColorStop(f,'rgba('+color+','+o+')');
-    g.fillStyle=grad; g.fillRect(0,0,48,48); return s;
-  }
-  let sun, flax, shade;
-  function draw(t) {
-    if(motion.matches) return;
-    attach();
-    if (!sun) { sun=sprite('255,242,208'); flax=sprite('244,211,156'); shade=sprite('87,50,21',true); }
-    const W=canvas.width, H=canvas.height;
-    ctx.clearRect(0,0,W,H);
-    const global = weight(t,.13,.5)*(1-weight(t,2.17,2.83));
-    if (!global) return;
-    const project = camera(t,W,H,phone);
-    const ratio=W/(phone?1000:1600);
-    const dab = (stamp,x,y,r,o,stretch=1)=>{
-      if(o<=.008||r<=0)return;
-      ctx.globalAlpha = min(1,o);
-      ctx.drawImage(stamp,x-r*stretch,y-r,2*r*stretch,2*r);
+
+  function makeGrains() {
+    // Stable across replay, pause and skipped frames.
+    let seed = 4180717516;
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
     };
-    for(const p of grains) {
-      const {low,phase,delay,spin,near} = p;
-      const time=t-delay;
-      const lift = weight(time,low?.73:.06,low?1.69:.92);
-      const u = time*(low?.27:.4) + (low?.82:.41)*lift;
-      const sweep = p.flow*(u-(low?.50:.49));
-      const a = phase+time*spin;
-      const X=p.x+sweep+1.7*sin(a);
-      const Y=p.y-.28*sweep+(low?3:4.6)*cos(a*.83)+4*sin(.043*X+time*2);
-      const Z=(low?.24:2.1)+p.height*(low?.23+.68*sin(PI*lift):.88+.19*sin(a))+.48*(1+sin(1.54*a));
-      const [x,y,scale,blur] = project(X,Y,Z);
-      if (scale<0||x<-25||x>W+25||y<-25||y>H+25) continue;
-      const edge = max(abs(X)-86,abs(Y)-59);
-      const exposure = weight(edge,-4,4);
-      const falloff = low?weight(edge,0,3):1;
-      const beat = low?weight(time,.65,1.21):weight(time,-.24,.28);
-      const imprint = weight(Math.hypot((X-16)/21,(Y+3)/18),.9,1.46) * weight(Math.hypot(X/39,(Y-36)/7),.91,1.23);
-      const light = (.64+.36*sin(a*.67)**2) * (.54+.46*p.accent);
-      const alpha = global * beat * falloff * imprint * light * (near?.72:1);
-      if (alpha<.009) continue;
-      const projected = p.size*scale;
-      const defocus = min(11*ratio,blur*.58);
-      const r = Math.hypot(.93*ratio,projected,defocus);
-      const strength = alpha * min(1,(projected+ratio*.50)/r)**1.16;
-      if (!low&&Z<11) {
-        const [sx,sy] = project(X+(Z-1.4)*1.03,Y-(Z-1.4)*.53,1.4);
-        dab(shade,sx,sy,r*1.3+Z*scale*.056,alpha*.16*(1-exposure)*(1-weight(Z,4,11)));
+    const spread = () => random() + random() + random() - 1.5;
+    const linen = Array.from({length: 46}, () => ({
+      x: -156 + spread()*85, y: 32 + spread()*74, lift: 1.1 + random()**2*7,
+      speed: 47 + random()*40, phase: random()*2*PI, delay: random()*.53,
+      radius: .12 + .24*random()**2, light: random(), spin: .8 + random()*2.2
+    }));
+
+    // The main gust curls below the die. Smaller groups cross the other exposed panels.
+    const paper = [];
+    function wisp(count, [x, y], [width, height], [dx, dy], bend, delay) {
+      for (let i = 0; i < count; i++) {
+        paper.push({
+          x: x + spread()*width, y: y + spread()*height,
+          dx: dx*(.72 + random()*.54), dy: dy + spread()*7, bend: bend + spread()*5,
+          delay: delay + random()*.32, duration: 1.68 + random()*.65, radius: .087 + random()**1.6*.166,
+          phase: random()*2*PI, lift: .08 + random()**2*.58, opacity: .56 + random()*.44,
+          length: 1 + random()**1.6*1.03
+        });
       }
-      dab(shade,x+r*.18,y+r*.32,r*1.22,strength*(1-exposure)*.52);
-      dab(p.accent>.4?sun:flax,x-r*.15,y-r*.14,r*(low?1.17:1),strength*(low?.84:.97),low?1.18:1);
-      if(near||low) dab(flax,x,y,r*2.5,strength*(near?.16:.07));
     }
+    wisp(27, [-21, -4], [18, 14], [65, -30], -8, .02);
+    wisp(15, [-51, 18], [24, 22], [49, -22], 3, .33);
+    wisp(12, [-13, 21], [24, 9], [58, 1], 2, .06);
+    wisp(11, [39, 6], [15, 24], [36, -28], 5, .20);
+    wisp(13, [-63, -25], [28, 25], [67, -8], -2, .54);
+    return {paper, linen};
   }
-  const stop = () => {
-    if(id!=null) useVideo?film.cancelVideoFrameCallback(id):cancelAnimationFrame(id);
-    id=null;
-  };
-  function tick(now,frame){
-    id=null;
-    if(document.hidden||film.paused||motion.matches) return;
-    const t=frame?.mediaTime??film.currentTime;
-    draw(t);
-    if (t<2.84) start(); else canvas.remove();
+
+  function sprite(color) {
+    const stamp = document.createElement('canvas');
+    stamp.width = stamp.height = 48;
+    const ctx = stamp.getContext('2d');
+    if (!ctx) return null;
+    const fill = ctx.createRadialGradient(24, 24, 0, 24, 24, 24);
+    for (const [offset, alpha] of [[0,1], [.29,.94], [.58,.49], [.78,.17], [1,0]]) {
+      fill.addColorStop(offset, 'rgba(' + color + ',' + alpha + ')');
+    }
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, 48, 48);
+    return stamp;
   }
-  const useVideo=!!film.requestVideoFrameCallback;
-  let id=null;
-  function start(){
-    if(id!=null||motion.matches||document.hidden||film.paused) return;
-    id=useVideo?film.requestVideoFrameCallback(tick):requestAnimationFrame(tick);
+
+  function createLayer() {
+    const phone = film.videoHeight > film.videoWidth;
+    const canvas = document.createElement('canvas');
+    canvas.width = phone ? 648 : 1600;
+    canvas.height = phone ? 1152 : 900;
+    canvas.className = 'opening-dust';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.pointerEvents = 'none';
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const umber = sprite('67,43,24'), cream = sprite('255,237,193'), flax = sprite('244,211,156');
+    if (!umber || !cream || !flax) return null;
+    const {paper, linen} = makeGrains();
+    const ratio = phone ? .648 : 1;
+    film.after(canvas);
+
+    function dab(stamp, x, y, radius, alpha, stretch = 1) {
+      if (alpha <= .008) return;
+      ctx.globalAlpha = min(1, alpha);
+      ctx.drawImage(stamp, x - radius*stretch, y - radius, 2*radius*stretch, 2*radius);
+    }
+
+    function draw(t) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const fade = ease(t, .13, .5) * (1 - ease(t, 2.17, 2.83));
+      if (!fade) return;
+      const f = min(1, max(0, (t * 24 - 3) / 65));
+      const pull = f*f*f*(10 + f*(6*f - 15));
+      const project = camera(pull, canvas.width, canvas.height, phone);
+      const lampZ = 51 + 132 * pull;
+      for (const p of paper) {
+        const travel = ease(t - p.delay, 0, p.duration);
+        const gust = sin(travel * PI), spin = p.phase + travel * 14;
+        const X = p.x + p.dx * travel;
+        const Y = p.y + p.dy * travel + gust * (p.bend + 1.3 * sin(spin));
+        const seal = ease(max(abs(X - sealX), abs(Y - sealY)), 17.7, 21.3);
+        const title = ease(max(abs(X) - 36, abs(Y - 36)), 4, 7);
+        const edge = ease(min(halfWidth - abs(X), halfHeight - abs(Y)), 0, 3);
+        const alpha = fade * seal * title * edge * p.opacity * ease(t - .35*p.delay, .11, .38);
+        if (alpha < .01) continue;
+
+        const base = paperHeight(X, Y);
+        const lift = p.radius * .54 + p.lift * gust * sin(spin)**2;
+        const [x, y, scale, blur] = project(X, Y, base + lift);
+        if (x < -24 || x > canvas.width + 24 || y < -24 || y > canvas.height + 24) continue;
+        const core = hypot(1.42 * ratio, p.radius * scale);
+        const radius = hypot(core, blur * .44);
+        const opacity = alpha * (core / radius)**1.4;
+
+        // Trace the window light to the paper. The shadow widens and separates during a hop.
+        const slope = lift / (lampZ - base - lift);
+        const [sx, sy] = project(X + (91 + 19*pull + X)*slope, Y - (56 + 6*pull - Y)*slope, base);
+        const shadow = hypot(radius * 1.1, scale * lift * .53);
+        dab(umber, sx, sy, shadow, opacity * .56 * (radius / shadow)**2, 1.24);
+
+        const tilt = sin(spin + p.phase);
+        const angle = .36 * sin(p.phase * 7) + .32 * tilt;
+        const c = cos(angle), s = sin(angle);
+        ctx.setTransform(c, s, -s, c, x, y);
+        dab(umber, 0, 0, radius * 1.12, opacity * .94, p.length);
+        dab(cream, -radius * .36, -radius * .44, radius * .73, opacity * (.51 + .22*tilt), p.length);
+        ctx.resetTransform();
+      }
+
+      // The softer part of the same breeze becomes visible over the linen as the camera rises.
+      for (const p of linen) {
+        const time = t - p.delay;
+        const lift = ease(time, .73, 1.69);
+        const sweep = p.speed * (time * .27 + .82 * lift - .5);
+        const phase = p.phase + time * p.spin;
+        const X = p.x + sweep + 1.7 * sin(phase);
+        const Y = p.y - .28*sweep + 3*cos(phase*.83) + 4*sin(.043*X + time*2);
+        const edge = ease(max(abs(X) - halfWidth, abs(Y) - halfHeight), 0, 3);
+        const alpha = fade * edge * ease(time, .65, 1.21) * (.54 + .46*p.light) * (.64 + .36*sin(phase*.67)**2);
+        if (alpha < .01) continue;
+        const Z = .24 + p.lift * (.23 + .68*sin(PI*lift)) + .48 * (1 + sin(1.54*phase));
+        const [x, y, scale, blur] = project(X, Y, Z);
+        const size = p.radius * scale;
+        const radius = hypot(.93 * ratio, size, min(11 * ratio, blur * .58));
+        const opacity = alpha * min(1, (size + ratio * .5) / radius)**1.16;
+        dab(p.light > .4 ? cream : flax, x, y, radius * 1.17, opacity * .75, 1.18);
+        dab(flax, x, y, radius * 2.5, opacity * .06);
+      }
+    }
+    return {draw, remove() { canvas.remove(); canvas.width = 0; }};
   }
-  window.sequenceOpening.loadingReleased.then(() => { if(window.sequenceOpening.active){ film.addEventListener('playing',start); start(); } });
-  film.addEventListener('pause',stop);
-  window.sequenceOpening?.finished.then(()=>{stop();canvas.remove();canvas.width=0;film.removeEventListener('playing',start);film.removeEventListener('pause',stop);});
+
+  const videoFrames = !!film.requestVideoFrameCallback && !!film.cancelVideoFrameCallback;
+  let layer, pending, lastFrame = -1;
+  function pause() {
+    if (pending == null) return;
+    if (videoFrames) film.cancelVideoFrameCallback(pending);
+    else cancelAnimationFrame(pending);
+    pending = null;
+  }
+  function dispose() {
+    pause();
+    film.removeEventListener('playing', schedule);
+    film.removeEventListener('pause', pause);
+    layer?.remove();
+    layer = null;
+  }
+  function schedule() {
+    if (pending != null || document.hidden || film.paused || !opening.active || motion.matches) return;
+    pending = videoFrames ? film.requestVideoFrameCallback(tick) : requestAnimationFrame(tick);
+  }
+  function tick(now, frame) {
+    pending = null;
+    if (document.hidden || film.paused || !opening.active || motion.matches) return;
+    const number = frame ? Math.round(frame.mediaTime * 24) : Math.floor(film.currentTime * 24);
+    if (number >= 68) return dispose();
+    if (number > 3 && number !== lastFrame) {
+      layer ??= createLayer();
+      if (!layer) return dispose();
+      layer.draw(number / 24);
+      lastFrame = number;
+    }
+    schedule();
+  }
+  opening.loadingReleased.then(() => {
+    if (!opening.active || motion.matches) return;
+    film.addEventListener('playing', schedule);
+    film.addEventListener('pause', pause);
+    opening.finished.then(dispose);
+    schedule();
+  });
 })();
