@@ -313,58 +313,40 @@
     };
   }
 
-  // Four bowed triangles meet at the seal. Use the same rise as the folded stock in letter.py.
-  const halfWidth = 90, halfHeight = 57, sealX = 17.21, sealY = -2.92;
-  function paperHeight(x, y) {
-    const across = (x - sealX) / ((x > sealX ? halfWidth : -halfWidth) - sealX);
-    const along = (y - sealY) / ((y > sealY ? halfHeight : -halfHeight) - sealY);
-    const rise = along > across ? (y > sealY ? 2 : 1.42) : (x > sealX ? 1.18 : .92);
-    const fold = (1 - max(across, along)) / 1.014;
-    return rise * (.24 + .76 * fold) + 1.36 * sin(PI * fold);
-  }
-
+  // Use the same two seeded currents on every visit and after a pause.
   function makeGrains() {
-    // Stable across replay, pause and skipped frames.
-    let seed = 4180717516;
+    let seed = 504203;
     const random = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 4294967296;
     };
     const spread = () => random() + random() + random() - 1.5;
-    const linen = Array.from({length: 46}, () => ({
-      x: -156 + spread()*85, y: 32 + spread()*74, lift: 1.1 + random()**2*7,
-      speed: 47 + random()*40, phase: random()*2*PI, delay: random()*.53,
-      radius: .12 + .24*random()**2, light: random(), spin: .8 + random()*2.2
-    }));
-
-    // The main gust curls below the die. Smaller groups cross the other exposed panels.
-    const paper = [];
-    function wisp(count, {origin: [x, y], spread: [width, height], travel: [dx, dy], bend, delay}) {
-      for (let i = 0; i < count; i++) {
-        paper.push({
-          x: x + spread()*width, y: y + spread()*height,
-          dx: dx*(.72 + random()*.54), dy: dy + spread()*7, bend: bend + spread()*5,
-          delay: delay + random()*.32, duration: 1.68 + random()*.65, radius: .087 + random()**1.6*.166,
-          phase: random()*2*PI, lift: .08 + random()**2*.58, opacity: .56 + random()*.44,
-          length: 1 + random()**1.6*1.03
-        });
-      }
+    function cloud(low, count) {
+      return Array.from({length: count}, (_, i) => {
+        const near = !low && i % 8 === 0;
+        return {
+          low, near,
+          x: low ? -156 + spread()*85 : 5 + spread()*56,
+          y: low ? 32 + spread()*74 : -10 + spread()*52,
+          height: low ? 1.1 + random()**2*7 : near ? 25 + random()*29 : 2.5 + random()**2*18,
+          flow: low ? 47 + random()*40 : 16 + random()*20,
+          phase: random()*PI*2, delay: random()*.53,
+          size: (low ? .12 : .048) + (low ? .24 : .116)*random()**2,
+          accent: random(), spin: .8 + random()*2.2
+        };
+      });
     }
-    wisp(27, {origin: [-21, -4], spread: [18, 14], travel: [65, -30], bend: -8, delay: .02});
-    wisp(15, {origin: [-51, 18], spread: [24, 22], travel: [49, -22], bend: 3, delay: .33});
-    wisp(12, {origin: [-13, 21], spread: [24, 9], travel: [58, 1], bend: 2, delay: .06});
-    wisp(11, {origin: [39, 6], spread: [15, 24], travel: [36, -28], bend: 5, delay: .20});
-    wisp(13, {origin: [-63, -25], spread: [28, 25], travel: [67, -8], bend: -2, delay: .54});
-    return {paper, linen};
+    return [...cloud(false, 43), ...cloud(true, 46)];
   }
 
-  function sprite(color) {
+  function sprite(color, soft = false) {
     const stamp = document.createElement('canvas');
     stamp.width = stamp.height = 48;
     const ctx = stamp.getContext('2d');
     if (!ctx) return null;
     const fill = ctx.createRadialGradient(24, 24, 0, 24, 24, 24);
-    for (const [offset, alpha] of [[0,1], [.29,.94], [.58,.49], [.78,.17], [1,0]]) {
+    const stops = soft ? [[0,1], [.36,.73], [.72,.2], [1,0]] : [[0,1], [.29,.94], [.58,.49], [.78,.17], [1,0]];
+    for (const [offset, alpha] of stops) {
       fill.addColorStop(offset, 'rgba(' + color + ',' + alpha + ')');
     }
     ctx.fillStyle = fill;
@@ -382,9 +364,9 @@
     canvas.style.pointerEvents = 'none';
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    const umber = sprite('67,43,24'), cream = sprite('255,237,193'), flax = sprite('244,211,156');
-    if (!umber || !cream || !flax) return null;
-    const {paper, linen} = makeGrains();
+    const sun = sprite('255,242,208'), flax = sprite('244,211,156'), shade = sprite('87,50,21', true);
+    if (!sun || !flax || !shade) return null;
+    const grains = makeGrains();
     const ratio = phone ? .648 : 1;
     film.after(canvas);
 
@@ -401,59 +383,42 @@
       const f = min(1, max(0, (t * 24 - 3) / 65));
       const pull = f*f*f*(10 + f*(6*f - 15));
       const project = camera(pull, canvas.width, canvas.height, phone);
-      const lampZ = 51 + 132 * pull;
-      for (const p of paper) {
-        const travel = ease(t - p.delay, 0, p.duration);
-        const gust = sin(travel * PI), spin = p.phase + travel * 14;
-        const X = p.x + p.dx * travel;
-        const Y = p.y + p.dy * travel + gust * (p.bend + 1.3 * sin(spin));
-        const seal = ease(max(abs(X - sealX), abs(Y - sealY)), 17.7, 21.3);
-        const title = ease(max(abs(X) - 36, abs(Y - 36)), 4, 7);
-        const edge = ease(min(halfWidth - abs(X), halfHeight - abs(Y)), 0, 3);
-        const alpha = fade * seal * title * edge * p.opacity * ease(t - .35*p.delay, .11, .38);
-        if (alpha < .01) continue;
 
-        const base = paperHeight(X, Y);
-        const lift = p.radius * .54 + p.lift * gust * sin(spin)**2;
-        const [x, y, scale, blur] = project(X, Y, base + lift);
-        if (x < -24 || x > canvas.width + 24 || y < -24 || y > canvas.height + 24) continue;
-        const core = hypot(1.42 * ratio, p.radius * scale);
-        const radius = hypot(core, blur * .44);
-        const opacity = alpha * (core / radius)**1.4;
-
-        // Trace the window light to the paper. The shadow widens and separates during a hop.
-        const slope = lift / (lampZ - base - lift);
-        const [sx, sy] = project(X + (91 + 19*pull + X)*slope, Y - (56 + 6*pull - Y)*slope, base);
-        const shadow = hypot(radius * 1.1, scale * lift * .53);
-        dab(umber, sx, sy, shadow, opacity * .56 * (radius / shadow)**2, 1.24);
-
-        const tilt = sin(spin + p.phase);
-        const angle = .36 * sin(p.phase * 7) + .32 * tilt;
-        const c = cos(angle), s = sin(angle);
-        ctx.setTransform(c, s, -s, c, x, y);
-        dab(umber, 0, 0, radius * 1.12, opacity * .94, p.length);
-        dab(cream, -radius * .36, -radius * .44, radius * .73, opacity * (.51 + .22*tilt), p.length);
-        ctx.resetTransform();
-      }
-
-      // The softer part of the same breeze becomes visible over the linen as the camera rises.
-      for (const p of linen) {
+      for (const p of grains) {
         const time = t - p.delay;
-        const lift = ease(time, .73, 1.69);
-        const sweep = p.speed * (time * .27 + .82 * lift - .5);
-        const phase = p.phase + time * p.spin;
-        const X = p.x + sweep + 1.7 * sin(phase);
-        const Y = p.y - .28*sweep + 3*cos(phase*.83) + 4*sin(.043*X + time*2);
-        const edge = ease(max(abs(X) - halfWidth, abs(Y) - halfHeight), 0, 3);
-        const alpha = fade * edge * ease(time, .65, 1.21) * (.54 + .46*p.light) * (.64 + .36*sin(phase*.67)**2);
-        if (alpha < .01) continue;
-        const Z = .24 + p.lift * (.23 + .68*sin(PI*lift)) + .48 * (1 + sin(1.54*phase));
+        const lift = p.low ? ease(time, .73, 1.69) : ease(time, .06, .92);
+        const travel = p.low ? time*.27 + .82*lift - .5 : time*.4 + .41*lift - .49;
+        const sweep = p.flow * travel;
+        const phase = p.phase + time*p.spin;
+        const X = p.x + sweep + 1.7*sin(phase);
+        const Y = p.y - .28*sweep + (p.low ? 3 : 4.6)*cos(phase*.83) + 4*sin(.043*X + time*2);
+        const rise = p.low ? .23 + .68*sin(PI*lift) : .88 + .19*sin(phase);
+        const Z = (p.low ? .24 : 2.1) + p.height*rise + .48*(1 + sin(1.54*phase));
         const [x, y, scale, blur] = project(X, Y, Z);
-        const size = p.radius * scale;
-        const radius = hypot(.93 * ratio, size, min(11 * ratio, blur * .58));
-        const opacity = alpha * min(1, (size + ratio * .5) / radius)**1.16;
-        dab(p.light > .4 ? cream : flax, x, y, radius * 1.17, opacity * .75, 1.18);
-        dab(flax, x, y, radius * 2.5, opacity * .06);
+        if (scale < 0 || x < -25 || x > canvas.width + 25 || y < -25 || y > canvas.height + 25) continue;
+
+        // The low current catches light on the linen. Leave the seal and lettering clear.
+        const edge = max(abs(X) - 86, abs(Y) - 59);
+        const exposure = ease(edge, -4, 4);
+        const falloff = p.low ? ease(edge, 0, 3) : 1;
+        const beat = p.low ? ease(time, .65, 1.21) : ease(time, -.24, .28);
+        const seal = ease(hypot((X-16)/21, (Y+3)/18), .9, 1.46);
+        const imprint = seal * ease(hypot(X/39, (Y-36)/7), .91, 1.23);
+        const light = (.64 + .36*sin(phase*.67)**2) * (.54 + .46*p.accent);
+        const alpha = fade * beat * falloff * imprint * light * (p.near ? .72 : 1);
+        if (alpha < .009) continue;
+
+        const size = p.size*scale;
+        const radius = hypot(.93*ratio, size, min(11*ratio, blur*.58));
+        const strength = alpha * min(1, (size + ratio*.5) / radius)**1.16;
+        if (!p.low && Z < 11) {
+          const [sx, sy] = project(X + (Z-1.4)*1.03, Y - (Z-1.4)*.53, 1.4);
+          dab(shade, sx, sy, radius*1.3 + Z*scale*.056, alpha*.16*(1-exposure)*(1-ease(Z,4,11)));
+        }
+        dab(shade, x + radius*.18, y + radius*.32, radius*1.22, strength*(1-exposure)*.52);
+        dab(p.accent > .4 ? sun : flax, x - radius*.15, y - radius*.14,
+          radius*(p.low ? 1.17 : 1), strength*(p.low ? .84 : .97), p.low ? 1.18 : 1);
+        if (p.near || p.low) dab(flax, x, y, radius*2.5, strength*(p.near ? .16 : .07));
       }
     }
     return {draw, remove() { canvas.remove(); canvas.width = 0; }};
