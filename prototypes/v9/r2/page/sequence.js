@@ -4,13 +4,13 @@ avif.src = 'data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUEAA
 const supportsAvif = avif.decode().then(() => avif.naturalWidth === 1, () => false);
 
 export async function loadAssets() {
-  const [manifest, response, canUseAvif] = await Promise.all([
+  const [manifest, record, canUseAvif] = await Promise.all([
     window.sequenceOpening.manifest,
-    fetch('../../../shared/content.json'),
+    // The HTML already contains the complete text if the optional refresh fails.
+    fetch('../../../shared/content.json').then(response => response.ok ? response.json() : null).catch(() => null),
     supportsAvif
   ]);
-  if (!response.ok) throw new Error('The catalogue record is unavailable');
-  return {manifest, record: await response.json(), canUseAvif};
+  return {manifest, record, canUseAvif};
 }
 
 export function framePaths(manifest, canUseAvif) {

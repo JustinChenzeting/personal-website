@@ -1,5 +1,5 @@
-import {loadAssets, framePaths, suitableSize, FrameTier} from './sequence.js';
-import {mountScroll} from './scroll.js?v=20261212-2';
+import {loadAssets, framePaths, suitableSize, FrameTier} from './sequence.js?v=20261212-3';
+import {mountScroll} from './scroll.js?v=20261212-3';
 
 const root = document.documentElement;
 const canvas = document.querySelector('#plate');
@@ -18,7 +18,7 @@ async function start() {
   const {buttonFrame} = manifest;
   write.hidden = false;
   const reader = window.stageCatalogue;
-  reader.hydrate(record);
+  if (record) reader.hydrate(record);
   const sizes = [...new Set(manifest.sizes)].sort((a, b) => a - b);
   const fittedSize = width => {
     const selected = suitableSize(sizes, width, devicePixelRatio);
@@ -47,15 +47,16 @@ async function start() {
     const total = last - first + 1 + states.length;
     let done = 0;
     opening.progress(done, total);
-    const decoded = () => {
+    // A failed optional preview should not hold the opening until its timeout.
+    const settled = () => {
       if (!tier.closed && opening.active) opening.progress(++done, total);
     };
     const jobs = states.map(({img}) => {
       img.loading = 'eager';
-      return img.decode().then(decoded);
+      return img.decode().then(settled, settled);
     });
     for (let n = first; n <= last; n++) {
-      jobs.push(Promise.resolve(tier.image(n, 'high')).then(decoded));
+      jobs.push(Promise.resolve(tier.image(n, 'high')).then(settled, settled));
     }
     return Promise.race([Promise.allSettled(jobs), opening.loadingReleased]);
   }
@@ -177,7 +178,13 @@ async function start() {
       furthest = Math.max(index, furthest);
       if (index !== streamedState) {
         streamedState = index;
-        current.stream(frame, windowEnd(index));
+        if (reduced) {
+          // Crossfades need only the next still. Paint requests the current one.
+          const next = states[index + 1];
+          if (next) current.stream(next.frame, next.frame);
+        } else {
+          current.stream(frame, windowEnd(index));
+        }
       }
     }
 
@@ -187,7 +194,7 @@ async function start() {
       if (size === current.size) return;
       const tier = new FrameTier(size, path, fallback);
       incoming = tier;
-      Promise.resolve(tier.image(wanted)).then(() => {
+      samples(tier, wanted).then(() => {
         if (closed) return;
         incoming = null;
         sharper = tier;
@@ -200,7 +207,6 @@ async function start() {
     opening.finished.then(() => {
       if (closed) return;
       streamWindow(wanted);
-      write.querySelector('img').loading = 'eager';
       upgrade();
     });
 
@@ -349,7 +355,9 @@ async function start() {
       syncCaption(Number(canvas.dataset.frame));
       streamWindow(frame);
       if (frame === previous && shown) return;
-      if (!opening.active && frame !== previous) current.prefetchAhead(frame, Math.sign(frame - previous), windowEnd(furthest));
+      if (!reduced && !opening.active && frame !== previous) {
+        current.prefetchAhead(frame, Math.sign(frame - previous), windowEnd(furthest));
+      }
       if (painting && (!stepping || (wanted - shown) * (previous - shown) <= 0)) {
         // A slow request for the previous scroll position must not lock out
         // a fresh draw, especially when reversing into cached exposures.
@@ -386,7 +394,7 @@ async function start() {
     poster.alt = (initial || states[0]).img.alt;
     if (canvas.hidden) placeImprint((initial || hero).frame);
     poster.hidden = false;
-    if (opening.active) void heroGate(current);
+    if (opening.active && !reduced) void heroGate(current);
     else streamWindow(wanted);
   }
 
@@ -420,7 +428,5 @@ async function start() {
   }
 }
 
-start().catch(() => {
-  root.classList.remove('preparing', 'motion');
-  opening.preloadStills([...document.querySelectorAll('.stills img')]);
-});
+// Let the importer's stills fallback handle both load and initialization errors.
+await start();

@@ -23,10 +23,16 @@
     if (!response.ok) throw new Error('Plate manifest unavailable');
     return response.json();
   });
-  let resolvePlate, release, releaseLoading;
-  const loadingReleased = new Promise(resolve => { releaseLoading = resolve; });
-  const plate = new Promise(resolve => { resolvePlate = resolve; });
-  const finished = new Promise(resolve => { release = resolve; });
+  function signal() {
+    if (Promise.withResolvers) return Promise.withResolvers();
+    // Keep older browsers on the same opening path.
+    let resolve;
+    const promise = new Promise(done => { resolve = done; });
+    return {promise, resolve};
+  }
+  const {promise: loadingReleased, resolve: releaseLoading} = signal();
+  const {promise: plate, resolve: resolvePlate} = signal();
+  const {promise: finished, resolve: release} = signal();
   const faces = [['EB Garamond', 'Justin'], ['Noto Serif TC', '陳澤霆'], ['Pinyon Script', 'Write']];
   const fontCount = document.fonts ? faces.length : 0;
   let fontsDone = 0, framesDone = 0, frameCount = 0, heroReady = false;
@@ -37,11 +43,10 @@
     checkWait?.();
   }
   if (document.fonts) {
+    // A failed font has a usable CSS fallback and cannot make further progress.
+    function settled() { fontsDone++; updateProgress(); }
     for (const [family, sample] of faces) {
-      document.fonts.load('400 16px "' + family + '"', sample).then(() => {
-        fontsDone++;
-        updateProgress();
-      }).catch(() => { /* The hold deadline also covers unavailable fonts. */ });
+      document.fonts.load('400 16px "' + family + '"', sample).then(settled, settled);
     }
   }
   function waitForCritical() {
@@ -65,8 +70,8 @@
         resolve();
       }
       checkWait = () => {
-        if (heroReady && frameCount && framesDone === frameCount && fontsDone === fontCount &&
-            minimumElapsed) done();
+        if (closing || (heroReady && frameCount && framesDone === frameCount &&
+            fontsDone === fontCount && minimumElapsed)) done();
       };
     });
     return waiting;
@@ -100,6 +105,7 @@
   }
   const opening = window.sequenceOpening = {
     manifest, finished, loadingReleased, backgroundSlot,
+    skip: () => finish(true),
     get active() { return root.classList.contains('in-opening'); },
     plateReady() {
       heroReady = true;
@@ -116,10 +122,10 @@
       opening.progress(0, images.length);
       images.forEach((img, i) => {
         img.loading = 'eager';
-        img.decode().then(() => {
+        img.decode().catch(() => {}).then(() => {
           if (i === 0) opening.plateReady();
           opening.progress(++done, images.length);
-        }).catch(() => {});
+        });
       });
     }
   };
@@ -129,21 +135,21 @@
   content.forEach(el => { el.inert = true; });
   window.addEventListener('scroll', top, {passive:true});
   let closing = false;
-  async function finish(moveFocus = false, wait = false) {
-    if (closing) return;
+  async function finish(skipNow = false) {
+    if (!opening.active || (closing && !skipNow)) return;
     closing = true;
     film.pause();
     playButton.hidden = true;
-    if (wait) {
-      cover.dataset.beat = 'hold';
-      plate.then(() => { cover.dataset.beat = 'skip'; });
-      await waitForCritical();
-    } else if (!waiting && !heroReady) {
+    if (!skipNow && !waiting && !heroReady) {
       await new Promise(resolve => {
         const timeout = setTimeout(resolve, 15000);
         plate.then(() => { clearTimeout(timeout); resolve(); });
       });
+      if (!opening.active) return;
     }
+    // Skip can interrupt both the film's loading hold and a pending plate wait.
+    checkWait?.();
+    resolvePlate();
     window.removeEventListener('scroll', top);
     top();
     cover.inert = true;
@@ -153,10 +159,13 @@
     root.classList.remove('in-opening','preparing');
     try { localStorage.setItem('v9-r2-visited','1'); } catch {}
     releaseLoading();
-    release();
-    if (moveFocus) document.querySelector('#hero-name').focus({preventScroll:true});
+    release(skipNow);
   }
-  skip.addEventListener('click', event => { event.preventDefault(); void finish(true, true); });
+  skip.addEventListener('click', event => {
+    event.preventDefault();
+    opening.skip();
+    document.querySelector('#hero-name').focus({preventScroll:true});
+  });
   motion.addEventListener('change', () => { if (motion.matches) void finish(); });
   let holding = false, resumed = false, holdTime = 0, movieURL;
   finished.then(() => { if (movieURL) URL.revokeObjectURL(movieURL); });
@@ -266,7 +275,6 @@
   }
   if (location.protocol === 'file:') {
     manifest.catch(() => {});
-    opening.preloadStills([...document.querySelectorAll('.stills img')]);
     void finish();
   } else {
     run().catch(() => { opening.plateReady(); void finish(); });

@@ -10,6 +10,7 @@
   --outer: 6vw;
   --column: 34vw;
   --carnelian: #b8321f;
+  --carnelian-text: #de4f3b;
   --hairline: rgb(138 115 70 / 50%);
   --ease-out: cubic-bezier(.165,.84,.44,1);
 }
@@ -41,7 +42,7 @@
 .catalogue { display: flex; flex-direction: column; align-items: stretch; gap: clamp(14px,3vh,30px); }
 .catalogue .entries { order: -1; }
 .catalogue[data-state="envelope"] .pursuit-index { display: none; }
-[data-letter-sequence] .pursuit-index { visibility: hidden; }
+[data-letter-sequence] :is(.pursuit-index, .details-toggle) { visibility: hidden; }
 .reader-skip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .reader-skip:focus-visible {
   inset: 68px auto auto 0; width: auto; height: auto; clip-path: none;
@@ -88,9 +89,9 @@
 .pursuit-index a span { color: inherit; font-size: inherit; }
 .pursuit-index a[aria-current="step"], .pursuit-index a:hover, .pursuit-index a:focus-visible { color: var(--ivory); }
 .pursuit-index .numeral, .entry-numeral, .state-picker { font-variant-caps: small-caps; }
-.pursuit-index a[aria-current="step"] .numeral, .entry-numeral, .pursuit-index .picker-numeral { color: var(--carnelian); }
+.pursuit-index a[aria-current="step"] .numeral, .entry-numeral { color: var(--carnelian-text); }
 .index-marker { position: absolute; top: 0; left: 0; width: 14px; height: 1px; background: var(--gold); pointer-events: none; }
-.state-picker { display: none; }
+.state-picker, .details-toggle { display: none; }
 .entries { position: relative; }
 .entry-numeral { font-size: 19px; line-height: 1.15; }
 .entry-numeral, .picker-numeral { display: inline-grid; overflow: hidden; vertical-align: bottom; }
@@ -150,17 +151,28 @@
   .catalogue-entry[data-state="envelope"] h2 { font-size: 12.5vw; }
   .catalogue-entry[data-state="envelope"] .entry-line { font-size: clamp(16px,4.1vw,19px); }
   .catalogue .pursuit-index { width: fit-content; }
-  .pursuit-index ol, .index-marker, .entry-numeral, .catalogue-entry .entry-details { display: none; }
-  .catalogue-entry[data-state="IV"] .entry-details { display: block; margin-top: 10px; }
-  .catalogue-entry[data-state="I"] .entry-details { display: block; margin-top: 8px; }
-  .catalogue-entry[data-state="I"] .entry-details > div:not(:first-child) { display: none; }
-  .catalogue-entry[data-state="IV"] .entry-details > div:not(:last-child) { display: none; }
+  .pursuit-index ol, .index-marker, .entry-numeral { display: none; }
+  .interactive .details-toggle {
+    display: block; position: absolute; top: 0; right: 0; min-height: 35px;
+    padding: 0; border: none; background: none; color: var(--gold);
+    font: inherit; text-decoration: underline; text-underline-offset: .15em; cursor: pointer;
+  }
+  .details-toggle::before { content: ""; position: absolute; inset: -5px; }
+  .details-toggle:is(:hover, :focus-visible) { color: var(--ivory); }
+  .interactive .details-toggle[aria-expanded="false"] + .entries .entry-details { display: none; }
+  .catalogue-entry .entry-details { margin-top: 8px; }
+  .entry-details > div { padding: 4px 0; }
+  .entries[data-lenis-prevent] { overflow-y: auto; overscroll-behavior: contain; }
+  .catalogue, .plate, .stills img { translate: 0 var(--entry-shift, 0px); }
+  @media (prefers-reduced-motion: no-preference) {
+    .catalogue, .plate, .stills img { transition: translate 240ms var(--ease-out); }
+  }
   .state-picker {
     display: inline-flex; position: relative; align-items: center; min-width: 60px; min-height: 35px;
     font-size: 16px; line-height: 1.2; color: var(--secondary);
   }
   .pursuit-index .state-picker span { color: inherit; font-size: inherit; }
-  .pursuit-index .state-picker .picker-numeral { color: var(--carnelian); }
+  .pursuit-index .state-picker .picker-numeral { color: var(--carnelian-text); }
   .pursuit-index .state-picker .divider { padding: 0 4px; color: var(--rule); }
   .state-picker select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
   .state-picker:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }

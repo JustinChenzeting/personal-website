@@ -7,32 +7,43 @@
   <title>Justin Zeting Chen · Physics, Mathematics &amp; Asian Studies at Cornell</title>
   <link rel="icon" href="data:,">
   <link rel="preload" as="font" href="type/garamond-roman.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="stage.css?v=20261212">
-  <link rel="stylesheet" href="opening.css?v=20261212">
-  <link rel="stylesheet" href="catalogue.css?v=20261212">
-  <noscript><style>
-    .site-bar { position: static; margin: 24px var(--outer); flex-wrap: wrap; }
-    main { display: flex; flex-direction: column; }
-    main .reader { position: static; order: -1; margin: 2rem var(--outer); }
-    .reader .spread, .reader .catalogue[hidden], .reader .catalogue-entry[hidden] {
-      display: block !important; position: static; margin-block: 2rem;
+  <link rel="stylesheet" href="../../stage.css">
+  <link rel="stylesheet" href="stage.css?v=20261212-3">
+  <link rel="stylesheet" href="opening.css?v=20261212-3">
+  <link rel="stylesheet" href="catalogue.css?v=20261212-3">
+  <style>
+    /* The full article remains available without JavaScript or its controllers. */
+    html:not(.interactive) .site-bar { position: static; margin: 24px var(--outer); }
+    html:not(.interactive) .profile-links { flex-wrap: wrap; }
+    html:not(.interactive) main { display: flex; flex-direction: column; }
+    html:not(.interactive) main .reader { order: -1; margin: 2rem var(--outer); }
+    html:not(.interactive) .reader :is(.spread, .catalogue-entry[hidden]) {
+      display: block !important; position: static; transform: none; width: auto; margin-block: 2rem;
     }
-    .reader :is(.identity, .welcome, .entries) { position: static; margin-block: 1rem; }
-    .reader .pursuit-index, .reader .reader-skip { display: none; }
-  </style></noscript>
+    html:not(.interactive) .reader :is(.identity, .welcome, .entries) { position: static; margin-block: 1rem; }
+    html:not(.interactive) .reader :is(.pursuit-index, .reader-skip) { display: none; }
+  </style>
   <script>
     const root = document.documentElement;
-    root.classList.add('in-opening');
+    root.classList.add('interactive', 'in-opening');
     const reviewFlags = new URLSearchParams(location.search);
     root.toggleAttribute('data-returning', reviewFlags.has('returning'));
     if (location.protocol !== 'file:') document.documentElement.classList.add('preparing');
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   </script>
-  <script defer src="opening.js?v=20261212"></script>
+  <script defer src="opening.js?v=20261212-3"></script>
   <script defer src="leaf.js?v=20261212-2"></script>
-  <script defer src="catalogue.js?v=20261212-2"></script>
+  <script defer src="catalogue.js?v=20261212-3"></script>
   <script defer src="../../vendor/lenis-1.1.20.min.js"></script>
-  <script type="module">if (location.protocol !== 'file:') import('./stage.js?v=20261212-2')</script>
+  <script type="module">
+    const opening = window.sequenceOpening;
+    if (!opening || !window.stageCatalogue) {
+      opening?.skip();
+      document.documentElement.classList.remove('interactive', 'in-opening', 'preparing');
+    } else if (location.protocol !== 'file:') {
+      import('./stage.js?v=20261212-3').catch(window.stageCatalogue.useStills);
+    }
+  </script>
 </head>
 <body>
   <header class="site-bar">
@@ -113,6 +124,7 @@
           </select>
         </label>
       </nav>
+      <button class="details-toggle" type="button" aria-expanded="false" hidden>Details</button>
       <div class="entries">
         <article class="catalogue-entry" data-state="envelope" data-slug="contact" aria-labelledby="title-envelope" hidden>
           <span class="entry-numeral" aria-hidden="true">✉&#xfe0e;</span>
@@ -127,7 +139,7 @@
           <span class="entry-numeral" aria-hidden="true">I</span>
           <h2 id="title-I">Nonlinear photonics</h2>
           <p class="entry-line">Shaping light pulses in multimode fibres with LLM-guided Bayesian optimisation.</p>
-          <dl class="entry-details">
+          <dl class="entry-details" id="details-I">
             <div><dt>Where</dt><dd><a href="https://riveralab.org/">Rivera Lab</a>, Cornell University · <a href="https://www.duffield.cornell.edu/people/nicholas-rivera/">Professor Nicholas Rivera</a></dd></div>
             <div><dt>When</dt><dd>2026 –</dd></div>
           </dl>
@@ -136,7 +148,7 @@
           <span class="entry-numeral" aria-hidden="true">II</span>
           <h2 id="title-II">Micro-LEDs</h2>
           <p class="entry-line">Designing InGaN/GaN micro-LED structures with Monte Carlo electron-beam simulation.</p>
-          <dl class="entry-details">
+          <dl class="entry-details" id="details-II">
             <div><dt>Where</dt><dd>LUMINOUS! NTU</dd></div>
             <div><dt>When</dt><dd>2026</dd></div>
           </dl>
@@ -145,7 +157,7 @@
           <span class="entry-numeral" aria-hidden="true">III</span>
           <h2 id="title-III">Graphene &amp; quantum wells</h2>
           <p class="entry-line">How carbon vacancies change graphene’s band gap (published, 2024); Al/AlGaN quantum wells.</p>
-          <dl class="entry-details">
+          <dl class="entry-details" id="details-III">
             <div><dt>Where</dt><dd>Independent research with Colm Durkan</dd></div>
             <div><dt>When</dt><dd>2022 – 2024</dd></div>
           </dl>
@@ -154,7 +166,7 @@
           <span class="entry-numeral" aria-hidden="true">IV</span>
           <h2 id="title-IV">Digital Asian studies</h2>
           <p class="entry-line">An AI-built database of transcribed records from Shenzhen’s market in 1949.</p>
-          <dl class="entry-details">
+          <dl class="entry-details" id="details-IV">
             <div><dt>Where</dt><dd>National University of Singapore, with Prof. Zhou</dd></div>
             <div><dt>When</dt><dd>2026 –</dd></div>
             <div><dt>Plate</dt><dd>Senpukuji Burned Sutra, Japan, 12th c. · The Met, public domain</dd></div>
@@ -166,7 +178,7 @@
   </div>
   </main>
   <a class="write" href="#envelope" hidden inert>
-    <img loading="lazy" fetchpriority="low" src="seal-icon.png" width="24" height="24" alt="">
+    <img loading="lazy" fetchpriority="low" src="seal-96.webp" width="24" height="24" alt="">
     <span>Write to Justin</span>
   </a>
   <progress class="opening-rule" aria-hidden="true" max="1" value="0" aria-label="Loading the plates"></progress>

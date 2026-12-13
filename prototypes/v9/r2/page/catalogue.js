@@ -4,6 +4,7 @@
   const names = [hero.querySelector('h1'), hero.querySelector('[lang="zh-Hant"]')];
   const subtitle = hero.querySelector('.disciplines'), seal = hero.querySelector('.seal-accent');
   const index = catalogue.querySelector('.pursuit-index'), picker = index.querySelector('select');
+  const details = catalogue.querySelector('.details-toggle'), copy = catalogue.querySelector('.entries');
   const counter = index.querySelector('.picker-numeral'), status = document.querySelector('#state-announcement');
   const entries = new Map([...catalogue.querySelectorAll('article')].map(el => [el.dataset.state, el]));
   const links = new Map([...index.querySelectorAll('a')].map(el => [el.hash.slice(1), el]));
@@ -17,11 +18,11 @@
   let target = 'hero', visible = null, lastHold = null, leaving = false;
   let released = false, markerY, transition = 0;
   let fontsReady = false;
-  const fonts = Promise.all([
+  const fonts = Promise.allSettled([
     document.fonts.load('88px "EB Garamond"', names[0].textContent),
     document.fonts.load('40px "Noto Serif TC"', '陳澤霆'),
     document.fonts.load('40px "Pinyon Script"', 'Write to Justin')
-  ]).catch(() => {}).then(() => { fontsReady = true; });
+  ]).then(() => { fontsReady = true; });
 
   // The full HTML is also readable from disk. Under HTTP the same source as
   // the frame loader supplies the current records and email address.
@@ -174,9 +175,33 @@
   }
   const glyph = id => links.get(id)?.querySelector('.numeral').textContent || '';
 
+  function showDetails(expanded) {
+    details.setAttribute('aria-expanded', String(expanded));
+    details.textContent = expanded ? 'Hide details' : 'Details';
+    // Lift the plate and its caption together only when the last line would
+    // meet the contact link. Allow enlarged text to scroll within that space.
+    let lift = 0, limit = '';
+    if (!details.hidden && details.offsetHeight) {
+      const bottom = document.querySelector('.write').getBoundingClientRect().top || innerHeight;
+      const available = bottom - catalogue.offsetTop - copy.offsetTop - 10;
+      const overflow = Math.max(0, entries.get(visible).offsetHeight - available);
+      lift = Math.min(overflow, Math.max(innerHeight / 4, 100 - available));
+      if (overflow > lift) limit = Math.floor(available + lift) + 'px';
+    }
+    document.documentElement.style.setProperty('--entry-shift', -lift + 'px');
+    copy.style.maxHeight = limit;
+    copy.toggleAttribute('data-lenis-prevent', !!limit);
+    copy.scrollTop = 0;
+  }
+  details.addEventListener('click', () => showDetails(details.getAttribute('aria-expanded') !== 'true'));
+
   function enter(still = false) {
     const state = target;
-    if (!state) return;
+    if (!state) {
+      details.hidden = true;
+      showDetails(false);
+      return;
+    }
     const previous = lastHold;
     lastHold = visible = state;
     // A slow font can replace the fallback after this entrance has finished.
@@ -203,6 +228,10 @@
       el.hidden = el !== current;
       el.inert = el !== current;
     }
+    const metadata = current?.querySelector('.entry-details');
+    details.hidden = !metadata;
+    if (metadata) details.setAttribute('aria-controls', metadata.id);
+    showDetails(still && details.getAttribute('aria-expanded') === 'true');
     if (!still) status.textContent = isHero ? names[0].textContent : glyph(state) + ' · ' + current.querySelector('h2').textContent;
     if (isHero) {
       markerY = null;
@@ -286,17 +315,24 @@
   });
   bar.addEventListener('focusin', () => bar.getAnimations().forEach(animation => animation.cancel()));
 
-  // File previews use the gallery and the already populated HTML.
-  if (location.protocol === 'file:') {
+  const opening = window.sequenceOpening;
+  if (!opening) return;
+  // File previews and failed stage imports share the same native scroll gallery.
+  function useStills() {
+    document.documentElement.classList.remove('preparing', 'motion');
     const figures = [...document.querySelectorAll('.stills figure')];
+    opening.preloadStills(figures.map(figure => figure.querySelector('img')));
     window.addEventListener('scroll', () => {
       const closest = figures.reduce((best, el) => Math.abs(el.getBoundingClientRect().top) < Math.abs(best.getBoundingClientRect().top) ? el : best);
       show(closest.id);
     }, {passive:true});
   }
-  window.sequenceOpening.finished.then(() => {
+  window.stageCatalogue.useStills = useStills;
+  if (location.protocol === 'file:') useStills();
+  opening.finished.then(skipped => {
     released = true;
-    enter();
+    enter(skipped && !fontsReady);
+    if (skipped) bar.getAnimations().forEach(animation => animation.cancel());
   });
 
   let resizeTimer, width = innerWidth, height = innerHeight, dpr = devicePixelRatio;

@@ -11,9 +11,6 @@
 [data-returning] [data-beat="poster"] .opening-held,
 [data-beat="hold"] .opening-held,
 #opening[data-beat="playing"] .opening-film { visibility: visible; }
-#opening[data-beat="skip"] { background: transparent; }
-#opening[data-beat="skip"] .opening-gate { visibility: hidden; }
-.in-opening:has(#opening[data-beat="skip"]) .stage-content { visibility: visible; }
 .opening-rule {
   position: fixed; inset: auto 0 0; z-index: 8; width: 100%; height: 1px;
   padding: 0; margin: 0; transform: none; appearance: none; border: 0;

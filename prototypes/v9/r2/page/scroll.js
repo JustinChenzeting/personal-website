@@ -42,7 +42,7 @@ export function mountScroll(states, {opening, reduced, seek, reader}) {
   let map = scrollMap(states, wide.matches);
   const size = () => document.documentElement.style.setProperty('--travel', map.distance + 'px');
   size();
-  let current = 0, drive = null, clock = 0, settle = 0, pending = 0, lastWrite = -1;
+  let current, drive = null, clock = 0, settle = 0, pending = 0, lastWrite = -1;
   let direction = 0, lastEvent = 0, amount = 0, consumed = false, readUntil = 0;
   const lenis = reduced ? null : new Lenis({virtualScroll: gesture, anchors: false});
 
@@ -50,6 +50,9 @@ export function mountScroll(states, {opening, reduced, seek, reader}) {
     const point = map.at(opening.active ? 0 : window.scrollY);
     const {zone} = point;
     if (zone.kind === 'hold') current = zone.index;
+    // A motion preference change can remount between holds. Keep the closer
+    // caption without moving the page or assuming we arrived from above.
+    else if (current === undefined) current = zone.index + (point.progress > .5 ? 1 : 0);
     else current = Math.max(zone.index, Math.min(zone.index + 1, current));
     seek(point.frame, states[drive?.index ?? current], scrubbing || (!!drive && !drive.direct));
   }
