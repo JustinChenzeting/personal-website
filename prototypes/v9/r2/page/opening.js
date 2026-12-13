@@ -354,20 +354,25 @@
     return stamp;
   }
 
+  function releaseCanvas(canvas) {
+    canvas.remove();
+    canvas.width = 0;
+  }
+
   // Project the high left window onto the flap. Only the soft highlight needs
   // a separate blend surface. Shade and the light in the air sit beneath the dust.
   function windowLight(ctx) {
     if (!CSS.supports('mix-blend-mode', 'overlay')) return null;
     const {width, height} = ctx.canvas;
-    const glass = document.createElement('canvas');
-    glass.width = width / 4;
-    glass.height = height / 4;
-    glass.className = 'opening-light';
-    glass.setAttribute('aria-hidden', 'true');
-    const key = glass.getContext('2d');
-    if (!key) return null;
-    key.scale(.25, .25);
-    ctx.canvas.before(glass);
+    const highlightCanvas = document.createElement('canvas');
+    highlightCanvas.width = width / 4;
+    highlightCanvas.height = height / 4;
+    highlightCanvas.className = 'opening-light';
+    highlightCanvas.setAttribute('aria-hidden', 'true');
+    const highlightCtx = highlightCanvas.getContext('2d');
+    if (!highlightCtx) return null;
+    highlightCtx.scale(.25, .25);
+    ctx.canvas.before(highlightCanvas);
 
     function band(surface, [x0, y0], [x1, y1], color, stops) {
       const gradient = surface.createLinearGradient(x0, y0, x1, y1);
@@ -379,7 +384,7 @@
     }
 
     function draw(t, pull, project) {
-      key.clearRect(0, 0, width, height);
+      highlightCtx.clearRect(0, 0, width, height);
       const intensity = ease(t, .14, .86) * (1 - ease(t, 1.84, 2.79));
       if (intensity < .001) return;
       const [x, y, scale] = project(12, 2 + 5*pull, 1.8);
@@ -391,8 +396,8 @@
       const end = [x + nx*radius, y + ny*radius];
 
       ctx.save();
-      ctx.globalAlpha = key.globalAlpha = intensity;
-      band(key, start, end, '255,206,125',
+      ctx.globalAlpha = highlightCtx.globalAlpha = intensity;
+      band(highlightCtx, start, end, '255,206,125',
         [[0,0], [.22,.008], [.32,.13], [.42,.375], [.54,.45], [.68,.36], [.83,.11], [1,0]]);
       band(ctx, start, end, '11,9,8',
         [[0,.33], [.11,.31], [.21,.23], [.31,.091], [.4,.01], [.47,0], [.74,0], [.92,.075], [1,.105]]);
@@ -416,10 +421,10 @@
       // The same band catches each grain, with a wider penumbra in the air.
       return (gx, gy) => {
         const across = abs((gx - x)*nx + (gy - y)*ny) / radius;
-        return intensity * (1 - .8*ease(across, .24, 1.95));
+        return intensity * (1 - ease(across, .24, 2.25));
       };
     }
-    return {draw, remove() { glass.remove(); glass.width = 0; }};
+    return {draw, remove() { releaseCanvas(highlightCanvas); }};
   }
 
   function createLayer() {
@@ -497,11 +502,11 @@
         }
       }
     }
-    return {draw, remove() {
+    function remove() {
       windowBeam?.remove();
-      canvas.remove();
-      canvas.width = 0;
-    }};
+      releaseCanvas(canvas);
+    }
+    return {draw, remove};
   }
 
   const videoFrames = !!film.requestVideoFrameCallback && !!film.cancelVideoFrameCallback;
