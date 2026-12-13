@@ -339,7 +339,7 @@
 
     // The main gust curls below the die. Smaller groups cross the other exposed panels.
     const paper = [];
-    function wisp(count, [x, y], [width, height], [dx, dy], bend, delay) {
+    function wisp(count, {origin: [x, y], spread: [width, height], travel: [dx, dy], bend, delay}) {
       for (let i = 0; i < count; i++) {
         paper.push({
           x: x + spread()*width, y: y + spread()*height,
@@ -350,11 +350,11 @@
         });
       }
     }
-    wisp(27, [-21, -4], [18, 14], [65, -30], -8, .02);
-    wisp(15, [-51, 18], [24, 22], [49, -22], 3, .33);
-    wisp(12, [-13, 21], [24, 9], [58, 1], 2, .06);
-    wisp(11, [39, 6], [15, 24], [36, -28], 5, .20);
-    wisp(13, [-63, -25], [28, 25], [67, -8], -2, .54);
+    wisp(27, {origin: [-21, -4], spread: [18, 14], travel: [65, -30], bend: -8, delay: .02});
+    wisp(15, {origin: [-51, 18], spread: [24, 22], travel: [49, -22], bend: 3, delay: .33});
+    wisp(12, {origin: [-13, 21], spread: [24, 9], travel: [58, 1], bend: 2, delay: .06});
+    wisp(11, {origin: [39, 6], spread: [15, 24], travel: [36, -28], bend: 5, delay: .20});
+    wisp(13, {origin: [-63, -25], spread: [28, 25], travel: [67, -8], bend: -2, delay: .54});
     return {paper, linen};
   }
 
@@ -474,13 +474,16 @@
     layer?.remove();
     layer = null;
   }
+  function playing() {
+    return opening.active && !document.hidden && !film.paused && !motion.matches;
+  }
   function schedule() {
-    if (pending != null || document.hidden || film.paused || !opening.active || motion.matches) return;
+    if (pending != null || !playing()) return;
     pending = videoFrames ? film.requestVideoFrameCallback(tick) : requestAnimationFrame(tick);
   }
   function tick(now, frame) {
     pending = null;
-    if (document.hidden || film.paused || !opening.active || motion.matches) return;
+    if (!playing()) return;
     const number = frame ? Math.round(frame.mediaTime * 24) : Math.floor(film.currentTime * 24);
     if (number >= 68) return dispose();
     if (number > 3 && number !== lastFrame) {
