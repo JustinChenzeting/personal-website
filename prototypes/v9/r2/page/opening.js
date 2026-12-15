@@ -58,11 +58,9 @@
         waitRule.classList.add('visible');
       }, 1200);
       const minimum = setTimeout(() => { minimumElapsed = true; checkWait(); }, 600);
-      const maximum = setTimeout(done, 15000);
       function done() {
         clearTimeout(cue);
         clearTimeout(minimum);
-        clearTimeout(maximum);
         waitRule.classList.remove('visible');
         waitRule.setAttribute('aria-hidden', 'true');
         checkWait = null;
@@ -135,19 +133,27 @@
   content.forEach(el => { el.inert = true; });
   window.addEventListener('scroll', top, {passive:true});
   let closing = false;
+  // The script watchdog ends when the stage loads. Keep one deadline for
+  // the whole opening, including a pending movie, seek, font or first plate.
+  const deadline = setTimeout(() => opening.skip(), Math.max(0, 4800 - performance.now()));
+  const movieRequest = new AbortController();
   async function finish(skipNow = false) {
     if (!opening.active || (closing && !skipNow)) return;
     closing = true;
     film.pause();
     playButton.hidden = true;
     if (!skipNow && !waiting && !heroReady) {
-      await new Promise(resolve => {
-        const timeout = setTimeout(resolve, 15000);
-        plate.then(() => { clearTimeout(timeout); resolve(); });
-      });
+      await plate;
       if (!opening.active) return;
     }
     // Skip can interrupt both the film's loading hold and a pending plate wait.
+    clearTimeout(deadline);
+    if (skipNow) {
+      movieRequest.abort();
+      film.removeAttribute('src');
+      film.replaceChildren();
+      film.load();
+    }
     checkWait?.();
     resolvePlate();
     window.removeEventListener('scroll', top);
@@ -212,10 +218,11 @@
     for (const picture of cover.querySelectorAll('picture')) {
       if (motion.matches || closing) break;
       const files = media.holdUsesPoster ? poster : picture;
-      const phoneSource = picture.querySelector('source');
-      const desktopImage = picture.querySelector('img');
+      const [phoneSource, desktopSource] = picture.querySelectorAll('source');
       phoneSource.srcset = new URL(files.querySelector('source').dataset.file, new URL(media.phone, document.baseURI)).href;
-      desktopImage.src = new URL(files.querySelector('img').dataset.file, new URL(media.desktop, document.baseURI)).href;
+      const desktop = new URL(files.querySelector('img').dataset.file, new URL(media.desktop, document.baseURI)).href;
+      if (desktopSource) desktopSource.srcset = desktop;
+      else picture.querySelector('img').src = desktop;
     }
     if (media.surroundDesktop) root.style.setProperty('--surround-desktop', media.surroundDesktop);
     if (media.surroundPhone) root.style.setProperty('--surround-phone', media.surroundPhone);
@@ -239,7 +246,7 @@
       for (const ext of extensions) {
         if (!film.canPlayType('video/' + ext)) continue;
         try {
-          const response = await fetch(basename + '.' + ext);
+          const response = await fetch(basename + '.' + ext, {signal:movieRequest.signal});
           if (!response.ok) continue;
           const data = await response.blob();
           if (closing) return;

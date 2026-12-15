@@ -1,4 +1,4 @@
-import {loadAssets, framePaths, suitableSize, FrameTier} from './sequence.js?v=20261212-3';
+import {loadAssets, framePaths, suitableSize, FrameTier} from './sequence.js?v=20261215-1';
 import {mountScroll} from './scroll.js?v=20261212-3';
 
 const root = document.documentElement;
@@ -41,25 +41,21 @@ async function start() {
   function stateAt(frame) {
     return states.findLastIndex(state => state.hold[0] <= frame);
   }
-  function windowEnd(index) {
-    return states[Math.min(index + 1, states.length - 1)].hold[1];
-  }
-  function heroGate(tier) {
-    const [first, last] = hero.hold;
-    const total = last - first + 1 + states.length;
+  function heroGate(tier, previews = states) {
+    // The first hold is a single exposure. Only the static gallery needs
+    // the other five previews before it opens.
+    const total = 1 + previews.length;
     let done = 0;
     opening.progress(done, total);
     // A failed optional preview should not hold the opening until its timeout.
     const settled = () => {
       if (!tier.closed && opening.active) opening.progress(++done, total);
     };
-    const jobs = states.map(({img}) => {
+    const jobs = previews.map(({img}) => {
       img.loading = 'eager';
       return img.decode().then(settled, settled);
     });
-    for (let n = first; n <= last; n++) {
-      jobs.push(Promise.resolve(tier.image(n, 'high')).then(settled, settled));
-    }
+    jobs.push(Promise.resolve(tier.image(hero.frame)).then(settled, settled));
     return Promise.race([Promise.allSettled(jobs), opening.loadingReleased]);
   }
   let active, jump, stop = () => {};
@@ -143,9 +139,14 @@ async function start() {
     root.classList.add('motion');
     root.classList.remove('preparing');
     const fitted = () => fittedSize(plate.getBoundingClientRect().width);
-    let current = new FrameTier(fitted(), path, fallback);
-    let incoming, sharper, closed = false, painting = false;
     const reduced = motion.matches;
+    const saveData = navigator.connection?.saveData;
+    // The legacy lossless WebP set is much heavier. Only fetch that near a turn.
+    const preloadCount = !reduced && !saveData && canUseAvif && manifest.formats?.avif
+      ? manifest.count : 0;
+    const makeTier = size => new FrameTier(size, path, fallback, preloadCount);
+    let current = makeTier(fitted());
+    let incoming, sharper, closed = false, painting = false;
     let shown = Number(canvas.dataset.frame) || 0, shownSize = 0;
     let wanted = shown || 1, previousTime = 0, request = 0, stepping = false;
     let requestedState = hero, failedFrame = 0;
@@ -173,20 +174,14 @@ async function start() {
       else reader.show(null);
     }
 
-    let furthest = 0, streamedState = -1, paintGeneration = 0;
-    function streamWindow(frame) {
-      if (opening.active || closed) return;
-      const index = stateAt(frame);
-      furthest = Math.max(index, furthest);
-      if (index !== streamedState) {
-        streamedState = index;
-        if (reduced) {
-          // Crossfades need only the next still. Paint requests the current one.
-          const next = states[index + 1];
-          if (next) current.stream(next.frame, next.frame);
-        } else {
-          current.stream(frame, windowEnd(index));
-        }
+    let paintGeneration = 0;
+    function streamWindow(frame, direction = 1) {
+      if (closed || saveData) return;
+      if (!reduced) {
+        current.prefetchAhead(frame, direction, manifest.count);
+      } else {
+        const next = states[stateAt(frame) + 1];
+        if (next) current.prefetchAhead(next.frame, 1, next.frame);
       }
     }
 
@@ -194,7 +189,7 @@ async function start() {
       if (closed || opening.active || incoming || sharper) return;
       const size = fitted();
       if (size === current.size) return;
-      const tier = new FrameTier(size, path, fallback);
+      const tier = makeTier(size);
       incoming = tier;
       samples(tier, wanted).then(() => {
         if (closed) return;
@@ -272,7 +267,16 @@ async function start() {
       // a second spring or a jump to the end of the shot.
       const ms = previousTime ? time - previousTime : 16.67;
       const limit = Math.max(1, Math.min(4, Math.ceil(ms * .105)));
-      return Math.max(shown - limit, Math.min(shown + limit, wanted));
+      const next = Math.max(shown - limit, Math.min(shown + limit, wanted));
+      if (current.has(next)) return next;
+      // An isolated late image must not freeze a turn. Stay between the
+      // current pose and the scroll target, within the same four-frame limit.
+      const direction = Math.sign(wanted - shown);
+      for (let step = 1; step <= Math.min(4, Math.abs(wanted - shown)); step++) {
+        const frame = shown + step * direction;
+        if (current.has(frame)) return frame;
+      }
+      return next;
     }
     async function paint(time) {
       request = 0;
@@ -288,10 +292,10 @@ async function start() {
           if (shown < buttonFrame && n > buttonFrame) n = buttonFrame;
           if (shown >= buttonFrame && n < buttonFrame) n = buttonFrame - 1;
         }
-        if (!reduced && !stepping && !tier.ready.has(tier.path(n))) {
+        if (!reduced && !stepping && !tier.has(n)) {
           // Keep an actual decoded exposure visible while the desired one loads.
           // The poster covers the first draw and the previous tier covers a resize.
-          const nearest = tier.nearest(n, windowEnd(furthest));
+          const nearest = tier.nearest(n, manifest.count);
           if (nearest && (!shown || nearest !== Number(canvas.dataset.frame))) {
             draw([tier.ready.get(tier.path(nearest))], tier.size, nearest);
             canvas.dataset.frame = nearest;
@@ -321,7 +325,6 @@ async function start() {
           current.dispose();
           current = tier;
           sharper = null;
-          streamedState = -1;
           streamWindow(wanted);
           upgrade();
         }
@@ -355,12 +358,9 @@ async function start() {
       requestedState = state;
       wanted = frame;
       syncCaption(Number(canvas.dataset.frame));
-      streamWindow(frame);
       if (frame === previous && shown) return;
-      if (!reduced && !opening.active && frame !== previous) {
-        current.prefetchAhead(frame, Math.sign(frame - previous), windowEnd(furthest));
-      }
-      if (painting && (!stepping || (wanted - shown) * (previous - shown) <= 0)) {
+      if (!opening.active && frame !== previous) streamWindow(frame, Math.sign(frame - previous));
+      if (painting && (!stepping || current.has(frame) || (wanted - shown) * (previous - shown) <= 0)) {
         // A slow request for the previous scroll position must not lock out
         // a fresh draw, especially when reversing into cached exposures.
         paintGeneration++;
@@ -396,8 +396,13 @@ async function start() {
     poster.alt = (initial || states[0]).img.alt;
     if (canvas.hidden) placeImprint((initial || hero).frame);
     poster.hidden = false;
-    if (opening.active && !reduced) void heroGate(current);
-    else streamWindow(wanted);
+    if (opening.active && !reduced) {
+      void heroGate(current, []);
+      // Leave the film first use of the connection. Never gate entry on warming.
+      Promise.resolve(opening.backgroundSlot()).then(() => {
+        if (opening.active) streamWindow(wanted);
+      });
+    } else streamWindow(wanted);
   }
 
   for (const state of states) {
