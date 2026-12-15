@@ -29,13 +29,27 @@ export function suitableSize(sizes, width, pixelRatio) {
   return matchMedia('(max-width: 600px)').matches ? Math.min(fitted, 1080) : fitted;
 }
 
+const frameTimeout = 4500;
+
+// Removing the source cancels an outstanding decode, including the emergency
+// WebP still. A stalled image must eventually release its decode slot.
+async function decodeImage(image, src) {
+  image.src = src;
+  const timeout = setTimeout(() => image.removeAttribute('src'), frameTimeout);
+  try {
+    await image.decode();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 // Fetch compressed AVIFs while the opening plays. Keep these separate from
 // the much larger decoded images. Repeated holds share one URL and one job.
 class FrameDownloads {
   constructor(path, count) {
     this.path = path;
     this.count = count;
-    this.files = new Map();
+    this.requests = new Map();
     this.next = 1;
     this.warming = false;
     this.active = new Set();
@@ -43,22 +57,32 @@ class FrameDownloads {
   }
 
   get(url, priority) {
-    if (!this.files.has(url)) {
+    if (!this.requests.has(url)) {
       const controller = new AbortController();
       this.active.add(controller);
       // A hanging transfer must release its slot, even at a reading stop.
-      const timeout = setTimeout(() => controller.abort(), 4500);
-      const file = fetch(url, {priority, signal:controller.signal})
-        .then(response => response.ok ? response.blob() : null)
-        .catch(() => null)
+      const timeout = setTimeout(() => controller.abort(), frameTimeout);
+      const request = fetch(url, {priority, signal:controller.signal})
+        .then(response => {
+          if (!response.ok) throw new Error('Frame download failed');
+          return response.blob();
+        })
+        .catch(() => {
+          this.requests.delete(url);
+          return null;
+        })
         .finally(() => {
           clearTimeout(timeout);
           this.active.delete(controller);
           this.pump();
         });
-      this.files.set(url, file);
+      this.requests.set(url, request);
     }
-    return this.files.get(url);
+    return this.requests.get(url);
+  }
+
+  forget(url) {
+    this.requests.delete(url);
   }
 
   warm(frames) {
@@ -79,7 +103,7 @@ class FrameDownloads {
     this.warming = false;
     this.ahead = [];
     for (const controller of this.active) controller.abort();
-    this.files.clear();
+    this.requests.clear();
   }
 }
 
@@ -91,7 +115,7 @@ export class FrameTier {
     this.fallback = fallback;
     this.ready = new Map();
     this.pending = new Map();
-    this.queued = null;
+    this.queued = [];
     this.closed = false;
     this.ahead = [];
     // At 1600px each decoded RGBA plate is nearly 10 MiB.
@@ -117,24 +141,25 @@ export class FrameTier {
       if (priority === 'high') existing.image.fetchPriority = 'high';
       return existing.promise;
     }
-    if (this.downloads && this.pending.size >= 3) {
-      // Direct navigation can change target every tick. Only the latest
-      // unstarted paint still has a consumer. Crossfades use separate stills.
-      this.queued?.reject(new Error('Superseded paint'));
-      return new Promise((resolve, reject) => { this.queued = {n, resolve, reject}; });
+    if (this.pending.size >= 3) {
+      // Keep only the latest unstarted targets. Reduced motion needs a pair
+      // of stills for a crossfade, even when jumping between distant links.
+      if (this.queued.length === 2) this.queued.shift().reject(new Error('Superseded paint'));
+      return new Promise((resolve, reject) => this.queued.push({n, resolve, reject}));
     }
     const image = new Image();
     image.decoding = 'async';
     image.fetchPriority = priority;
-    const promise = this.decode(image, url).catch(async error => {
-      if (this.closed || !this.fallback) throw error;
-      image.src = this.fallback(n);
-      await image.decode();
-    }).then(() => {
+    const promise = this.decode(image, url).then(() => {
       if (!this.closed) {
         this.ready.set(url, image);
         if (this.ready.size > this.limit) this.ready.delete(this.ready.keys().next().value);
       }
+      return image;
+    }).catch(async error => {
+      if (this.closed || !this.fallback || image.fetchPriority === 'low') throw error;
+      // A fallback is temporary. Never cache it as the fitted image.
+      await decodeImage(image, this.fallback(n));
       return image;
     }).finally(() => {
       this.pending.delete(url);
@@ -150,15 +175,17 @@ export class FrameTier {
     if (file === null) throw new Error('Frame download failed');
     const src = file ? URL.createObjectURL(file) : url;
     try {
-      image.src = src;
-      await image.decode();
+      await decodeImage(image, src);
+    } catch (error) {
+      this.downloads?.forget(url);
+      throw error;
     } finally {
       if (file) URL.revokeObjectURL(src);
     }
   }
 
   prefetchAhead(n, direction, end) {
-    if (this.closed) return;
+    if (this.closed || !direction) return;
     const frames = [];
     let last;
     // Count different images, so a 12-position hold never consumes the buffer.
@@ -173,9 +200,8 @@ export class FrameTier {
   }
 
   pump() {
-    if (this.queued && !this.closed && this.pending.size < 3) {
-      const job = this.queued;
-      this.queued = null;
+    while (!this.closed && this.queued.length && this.pending.size < 3) {
+      const job = this.queued.shift();
       job.resolve(this.image(job.n));
     }
     while (!this.closed && this.pending.size < 2 && this.ahead.length) {
@@ -197,8 +223,9 @@ export class FrameTier {
   dispose() {
     this.closed = true;
     this.ahead = [];
-    this.queued?.reject(new Error('Frame tier disposed'));
-    this.queued = null;
+    for (const job of this.queued) job.reject(new Error('Frame tier disposed'));
+    this.queued = [];
+    for (const {image} of this.pending.values()) image.removeAttribute('src');
     this.downloads?.dispose();
     this.ready.clear();
   }
