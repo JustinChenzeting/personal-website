@@ -64,9 +64,9 @@
       }, 1200);
       // A slow first response can use up the stationary hold. Reserve the
       // camera move at its authored speed, even if a font is still pending.
-      const room = Math.max(0, timeLeft() - movieLeft() - 150);
-      const minimum = setTimeout(() => { minimumElapsed = true; checkWait(); }, Math.min(600, room));
-      const latest = setTimeout(done, room);
+      const maxHoldMs = Math.max(0, timeLeft() - movieLeft() - 150);
+      const minimum = setTimeout(() => { minimumElapsed = true; checkWait(); }, Math.min(600, maxHoldMs));
+      const latest = setTimeout(done, maxHoldMs);
       function done() {
         clearTimeout(cue);
         clearTimeout(minimum);
