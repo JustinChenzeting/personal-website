@@ -3,6 +3,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 const base = process.argv[2] || 'http://127.0.0.1:8750/';
 const fitted = /\/frames\/(800|1080|1600)\/\d+\.(avif|webp)/;
+const movie = /\.(mp4|webm)(\?|$)/;
 
 async function turnEnvelope(page) {
   await page.mouse.move(850, 620);
@@ -10,6 +11,11 @@ async function turnEnvelope(page) {
 }
 
 async function firstTurn(page) {
+  // A cold first range used to make the old cutoff interrupt the camera move.
+  await page.route(movie, async route => {
+    await new Promise(resolve => setTimeout(resolve, 1550));
+    await route.continue();
+  }, {times:1});
   const requests = [];
   await page.route(fitted, async route => {
     requests.push(route.request().url());
@@ -17,11 +23,19 @@ async function firstTurn(page) {
     await route.continue();
   });
   await page.goto(base, {waitUntil:'domcontentloaded'});
-  const loaded = await page.evaluate(async () => {
-    await window.sequenceOpening.finished;
-    return performance.getEntriesByType('resource').map(r => r.name);
+  const handoff = await page.evaluate(async () => {
+    const skipped = await window.sequenceOpening.finished;
+    const film = document.querySelector('.opening-film');
+    return {skipped, ended:film.ended, rate:film.playbackRate, ms:performance.now(),
+      frame:document.querySelector('#plate').dataset.frame,
+      loaded:performance.getEntriesByType('resource').map(r => r.name)};
   });
-  const beforeScroll = loaded.filter(url => fitted.test(url));
+  assert.equal(handoff.skipped, false, 'A late start must not act as a click on Skip');
+  assert.ok(handoff.ended, 'The camera must reach the hero pose before handoff');
+  assert.equal(handoff.rate, 1);
+  assert.equal(handoff.frame, '1');
+  assert.ok(handoff.ms < 10000);
+  const beforeScroll = handoff.loaded.filter(url => fitted.test(url));
   assert.ok(beforeScroll.some(url => url.endsWith('/0049.avif')),
     'The full-size open envelope should already be loaded at handoff');
   assert.ok(beforeScroll.every(url => url.includes('/1080/')), 'Unexpected size change');
@@ -60,17 +74,17 @@ async function stalledMovie(page) {
     if (fitted.test(request.url())) requests.push(request.url());
   });
   // Keep the movie pending after the stage has loaded successfully.
-  const movie = /\.(mp4|webm)(\?|$)/;
   await page.route(movie, () => {});
   await Promise.all([
     page.waitForRequest(movie, {timeout:4000}),
     page.goto(base, {waitUntil:'domcontentloaded'})
   ]);
   const release = await page.evaluate(() => Promise.race([
-    window.sequenceOpening.finished.then(() => performance.now()),
-    new Promise(resolve => setTimeout(() => resolve(Infinity), 5100))
+    window.sequenceOpening.finished.then(skipped => ({ms:performance.now(), skipped})),
+    new Promise(resolve => setTimeout(() => resolve({ms:Infinity}), 10100))
   ]));
-  assert.ok(release <= 5000, 'Opening kept the page locked past five seconds');
+  assert.ok(release.ms <= 10000, 'Opening kept the page locked past ten seconds');
+  assert.equal(release.skipped, false, 'Timeout must preserve the normal hero entrance');
   assert.equal(await page.locator('.reader').evaluate(el => el.inert), false);
   await page.locator('.profile-links a').first().waitFor({timeout:1000});
   assert.equal(await page.evaluate(() => window.stageCatalogue.usingStills), false);

@@ -32,8 +32,8 @@
     // Keep the writing reachable if either a script or its data never arrives.
     const startupLimit = setTimeout(() => {
       if (!window.stageCatalogue) return showStaticPage();
+      // A missing stage can use stills without cutting off a playing film.
       window.stageCatalogue.useStills();
-      window.sequenceOpening.skip();
     }, Math.max(0, 4000 - performance.now()));
     root.classList.add('interactive', 'in-opening');
     const reviewFlags = new URLSearchParams(location.search);
@@ -41,7 +41,7 @@
     if (location.protocol !== 'file:') root.classList.add('preparing');
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   </script>
-  <script defer src="opening.js?v=20261215-1"></script>
+  <script defer src="opening.js?v=20261215-2"></script>
   <script defer src="leaf.js?v=20261212-2"></script>
   <script defer src="catalogue.js?v=20261212-3"></script>
   <script defer src="../../vendor/lenis-1.1.20.min.js"></script>

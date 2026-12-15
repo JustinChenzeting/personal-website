@@ -33,6 +33,11 @@
   const {promise: loadingReleased, resolve: releaseLoading} = signal();
   const {promise: plate, resolve: resolvePlate} = signal();
   const {promise: finished, resolve: release} = signal();
+  // Measure from navigation. Leave a little room for the final browser paint.
+  const startupLimitMs = 10000;
+  const timeLeft = () => Math.max(0, startupLimitMs - 100 - performance.now());
+  const movieLeft = () => Number.isFinite(film.duration)
+    ? (film.duration - film.currentTime) * 1000 / film.playbackRate : 0;
   const faces = [['EB Garamond', 'Justin'], ['Noto Serif TC', '陳澤霆'], ['Pinyon Script', 'Write']];
   const fontCount = document.fonts ? faces.length : 0;
   let fontsDone = 0, framesDone = 0, frameCount = 0, heroReady = false;
@@ -57,10 +62,15 @@
         waitRule.removeAttribute('aria-hidden');
         waitRule.classList.add('visible');
       }, 1200);
-      const minimum = setTimeout(() => { minimumElapsed = true; checkWait(); }, 600);
+      // A slow first response can use up the stationary hold. Reserve the
+      // camera move at its authored speed, even if a font is still pending.
+      const room = Math.max(0, timeLeft() - movieLeft() - 150);
+      const minimum = setTimeout(() => { minimumElapsed = true; checkWait(); }, Math.min(600, room));
+      const latest = setTimeout(done, room);
       function done() {
         clearTimeout(cue);
         clearTimeout(minimum);
+        clearTimeout(latest);
         waitRule.classList.remove('visible');
         waitRule.setAttribute('aria-hidden', 'true');
         checkWait = null;
@@ -103,7 +113,7 @@
   }
   const opening = window.sequenceOpening = {
     manifest, finished, loadingReleased, backgroundSlot,
-    skip: () => finish(true),
+    skip: () => finish('skip'),
     get active() { return root.classList.contains('in-opening'); },
     plateReady() {
       heroReady = true;
@@ -133,22 +143,37 @@
   content.forEach(el => { el.inert = true; });
   window.addEventListener('scroll', top, {passive:true});
   let closing = false;
-  // The script watchdog ends when the stage loads. Keep one deadline for
-  // the whole opening, including a pending movie, seek, font or first plate.
-  const deadline = setTimeout(() => opening.skip(), Math.max(0, 4800 - performance.now()));
+  // If the film cannot reach its matching final pose, expose the inert hero
+  // underneath it and dissolve before the deadline. Skip remains immediate.
+  const stage = document.querySelector('.stage-content');
+  let fade;
+  const fadeTimer = setTimeout(() => {
+    const left = timeLeft();
+    if (!opening.active || motion.matches || !left || !cover.animate) return;
+    if (!film.paused && film.readyState >= 3 && movieLeft() < left - 50) return;
+    stage.style.visibility = 'visible';
+    fade = cover.animate([{opacity:1}, {opacity:0}],
+      {duration:Math.max(0, left - 20), easing:'ease-in-out', fill:'forwards'});
+  }, Math.max(0, timeLeft() - 300));
+  const deadline = setTimeout(() => finish('timeout'), timeLeft());
   const movieRequest = new AbortController();
-  async function finish(skipNow = false) {
-    if (!opening.active || (closing && !skipNow)) return;
+  async function finish(reason = 'end') {
+    const forced = reason === 'skip' || reason === 'timeout';
+    if (!opening.active || (closing && !forced)) return;
     closing = true;
     film.pause();
     playButton.hidden = true;
-    if (!skipNow && !waiting && !heroReady) {
+    if (!forced && !waiting && !heroReady) {
       await plate;
       if (!opening.active) return;
     }
-    // Skip can interrupt both the film's loading hold and a pending plate wait.
+    clearTimeout(fadeTimer);
     clearTimeout(deadline);
-    if (skipNow) {
+    if (fade) {
+      fade.cancel();
+      stage.style.removeProperty('visibility');
+    }
+    if (forced) {
       movieRequest.abort();
       film.removeAttribute('src');
       film.replaceChildren();
@@ -165,7 +190,8 @@
     root.classList.remove('in-opening','preparing');
     try { localStorage.setItem('v9-r2-visited','1'); } catch {}
     releaseLoading();
-    release(skipNow);
+    // Only an explicit Skip bypasses the reader's entrance animation.
+    release(reason === 'skip');
   }
   motion.addEventListener('change', () => { if (motion.matches) void finish(); });
   let holding = false, resumed = false, holdTime = 0, movieURL;
