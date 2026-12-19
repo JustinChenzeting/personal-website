@@ -10,3 +10,6 @@ __pycache__/
 .env
 .env.*
 .dev.vars*
+
+# Local content and configuration for a separate gated Worker
+/deploy/.locked/
